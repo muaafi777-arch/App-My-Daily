@@ -5,7 +5,6 @@ enum class AppSound(val id: String, val rawFileName: String?) {
     BELL("bell", "sound_bell"),
     CHIME("chime", "sound_chime"),
     ALARM("alarm", "sound_alarm"),
-
     CATMEOW1("catmeow1","meow_1");
 
     companion object {
