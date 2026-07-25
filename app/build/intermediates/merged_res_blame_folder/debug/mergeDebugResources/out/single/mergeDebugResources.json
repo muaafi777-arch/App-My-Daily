@@ -1,0 +1,82 @@
+[
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/raw_sound_alarm.wav.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/raw/sound_alarm.wav"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/drawable_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/drawable/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/raw_sound_chime.wav.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/raw/sound_chime.wav"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-mdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/raw_sound_bell.wav.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/raw/sound_bell.wav"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/drawable_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/drawable/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/raw_meow_1.mp3.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/raw/meow_1.mp3"
+    },
+    {
+        "merged": "com.zyudev.mydaily.app-debug-42:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.zyudev.mydaily.app-main-44:/mipmap-xhdpi/ic_launcher_round.png"
+    }
+]

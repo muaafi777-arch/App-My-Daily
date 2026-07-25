@@ -1,0 +1,88 @@
+package com.zyudev.mydaily.receiver
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.zyudev.mydaily.data.StorageManager
+import com.zyudev.mydaily.data.getAppStrings
+import com.zyudev.mydaily.data.scheduleTaskNotification
+import com.zyudev.mydaily.model.AppLanguage
+import com.zyudev.mydaily.model.AppSound
+
+class NotificationReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val storageManager = StorageManager(context)
+
+        // Reset & reschedule alarms when device reboots
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            if (storageManager.loadNotificationEnabled()) {
+                val langCode = storageManager.loadLanguage()
+                val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
+                val strings = getAppStrings(language)
+                val tasks = storageManager.loadTasks()
+                tasks.filter { !it.isCompleted }.forEach { task ->
+                    scheduleTaskNotification(context, task, strings)
+                }
+            }
+            return
+        }
+
+        val title = intent.getStringExtra("title") ?: "Jadwal Harian"
+        val time = intent.getStringExtra("time") ?: ""
+
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val selectedSound = storageManager.loadSelectedSound()
+        val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+        val soundUri: Uri = if (selectedSound.rawFileName != null) {
+            val resId = context.resources.getIdentifier(selectedSound.rawFileName, "raw", context.packageName)
+            if (resId != 0) {
+                Uri.parse("android.resource://${context.packageName}/$resId")
+            } else {
+                defaultSoundUri
+            }
+        } else {
+            defaultSoundUri
+        }
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+            .build()
+
+        val channelId = "daily_schedule_channel_${selectedSound.id}"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Pengingat Jadwal Harian",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifikasi pengingat untuk kegiatan jadwal harian"
+                enableVibration(true)
+                enableLights(true)
+                setSound(soundUri, audioAttributes)
+            }
+            notificationManager.createNotificationChannel(channel)
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("PENGINGAT JADWAL: $title")
+            .setContentText("Kegiatan Anda ($time) dimulai sekarang!")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(soundUri)
+            .setAutoCancel(true)
+
+        notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+    }
+}

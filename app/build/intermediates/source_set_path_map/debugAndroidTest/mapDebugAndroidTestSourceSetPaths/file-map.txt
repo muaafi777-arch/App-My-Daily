@@ -1,0 +1,4 @@
+com.zyudev.mydaily.test.app-androidTest-0 D:\Coding\Antigravity-Projek\AppMobile\app\build\generated\res\resValues\androidTest\debug
+com.zyudev.mydaily.test.app-mergeDebugAndroidTestResources-1 D:\Coding\Antigravity-Projek\AppMobile\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\merged.dir
+com.zyudev.mydaily.test.app-mergeDebugAndroidTestResources-2 D:\Coding\Antigravity-Projek\AppMobile\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\stripped.dir
+com.zyudev.mydaily.test.app-debugAndroidTest-3 D:\Coding\Antigravity-Projek\AppMobile\app\build\intermediates\merged_res\debugAndroidTest\mergeDebugAndroidTestResources
