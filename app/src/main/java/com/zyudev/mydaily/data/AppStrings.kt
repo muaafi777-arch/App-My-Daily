@@ -8,6 +8,13 @@ data class AppStrings(
     val navSchedule: String,
     val navNotes: String,
     val navSettings: String,
+    val navProfile: String,
+    val profileTitle: String,
+    val profileSubTitle: String,
+    val statsTitle: String,
+    val totalNotesStat: String,
+    val completionRateStat: String,
+    val settingsPanelTitle: String,
     val welcomeBack: String,
     val totalTasks: String,
     val completed: String,
@@ -60,6 +67,13 @@ data class AppStrings(
     val userNameTitle: String,
     val userNameSubTitle: String,
     val userNamePlaceholder: String,
+    val editProfileBtn: String,
+    val editProfileTitle: String,
+    val hourTabLabel: String,
+    val minuteTabLabel: String,
+    val selectTimePrompt: String,
+    val notifTitlePrefix: String,
+    val notifBodyContent: String,
     val locale: Locale
 )
 
@@ -68,6 +82,13 @@ val IndonesianStrings = AppStrings(
     navSchedule = "Jadwal",
     navNotes = "Catatan",
     navSettings = "Pengaturan",
+    navProfile = "Profil",
+    profileTitle = "Profil Saya",
+    profileSubTitle = "Kelola akun dan statistik aktivitas Anda",
+    statsTitle = "Statistik Aktivitas",
+    totalNotesStat = "Total Catatan",
+    completionRateStat = "Penyelesaian",
+    settingsPanelTitle = "Pengaturan Aplikasi",
     welcomeBack = "Selamat Datang",
     totalTasks = "Total Jadwal",
     completed = "Selesai",
@@ -119,7 +140,14 @@ val IndonesianStrings = AppStrings(
     weekDayHeaders = listOf("S", "S", "R", "K", "J", "S", "M"),
     userNameTitle = "Nama Pengguna",
     userNameSubTitle = "Tulis nama Anda untuk sapaan di beranda",
-    userNamePlaceholder = "Masukkan nama Anda",
+    userNamePlaceholder = "User",
+    editProfileBtn = "Edit Profil",
+    editProfileTitle = "Edit Nama Profil",
+    hourTabLabel = "JAM",
+    minuteTabLabel = "MENIT",
+    selectTimePrompt = "Tekan Kotak Jam atau Menit",
+    notifTitlePrefix = "Saatnya untuk",
+    notifBodyContent = "Ayo selesaikan kegiatan Anda, jangan sampai kelewatan!",
     locale = Locale("id", "ID")
 )
 
@@ -128,6 +156,13 @@ val EnglishStrings = AppStrings(
     navSchedule = "Schedule",
     navNotes = "Notes",
     navSettings = "Settings",
+    navProfile = "Profile",
+    profileTitle = "My Profile",
+    profileSubTitle = "Manage your account and activity statistics",
+    statsTitle = "Activity Statistics",
+    totalNotesStat = "Total Notes",
+    completionRateStat = "Completed",
+    settingsPanelTitle = "App Settings",
     welcomeBack = "Welcome Back",
     totalTasks = "Total Tasks",
     completed = "Completed",
@@ -179,9 +214,17 @@ val EnglishStrings = AppStrings(
     weekDayHeaders = listOf("M", "T", "W", "TH", "F", "S", "S"),
     userNameTitle = "User Name",
     userNameSubTitle = "Enter your name for the home screen greeting",
-    userNamePlaceholder = "Enter your name",
+    userNamePlaceholder = "User",
+    editProfileBtn = "Edit Profile",
+    editProfileTitle = "Edit Profile Name",
+    hourTabLabel = "HOUR",
+    minuteTabLabel = "MINUTE",
+    selectTimePrompt = "Tap Hour or Minute Box",
+    notifTitlePrefix = "Time for",
+    notifBodyContent = "Let's complete your task, don't miss it!",
     locale = Locale("en", "US")
 )
+
 
 fun getAppStrings(language: AppLanguage): AppStrings {
     return when (language) {

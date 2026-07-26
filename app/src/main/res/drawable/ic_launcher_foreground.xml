@@ -5,92 +5,61 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Card Shadow Backdrop -->
-    <path
-        android:fillColor="#100E0D"
-        android:pathData="M35,26 L73,26 A8,8 0 0,1 81,34 L81,78 A8,8 0 0,1 73,86 L35,86 A8,8 0 0,1 27,78 L27,34 A8,8 0 0,1 35,26 Z" />
+    <!-- Grup dengan titik pivot presisi di tengah (54, 54) tanpa offset pergeseran -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.65"
+        android:scaleY="0.65">
 
-    <!-- Calendar Main Card Surface -->
-    <path
-        android:fillColor="#2A2622"
-        android:strokeColor="#4B443C"
-        android:strokeWidth="1"
-        android:pathData="M35,24 L73,24 A7,7 0 0,1 80,31 L80,77 A7,7 0 0,1 73,84 L35,84 A7,7 0 0,1 28,77 L28,31 A7,7 0 0,1 35,24 Z" />
+        <!-- Bodi Kalender (Cokelat Tua) -->
+        <path
+            android:fillColor="#4A2E17"
+            android:pathData="M28,28 h52 a6,6 0 0,1 6,6 v50 a6,6 0 0,1 -6,6 h-52 a6,6 0 0,1 -6,-6 v-50 a6,6 0 0,1 6,-6 z" />
 
-    <!-- Top Metallic Gold Header Bar -->
-    <path
-        android:fillColor="#D4AF37"
-        android:pathData="M35,24 L73,24 A7,7 0 0,1 80,31 L80,40 L28,40 L28,31 A7,7 0 0,1 35,24 Z" />
+        <!-- Kertas Catatan (Krim) -->
+        <path
+            android:fillColor="#FFF8EA"
+            android:pathData="M31,38 h46 a3,3 0 0,1 3,3 v38 a3,3 0 0,1 -3,3 h-46 a3,3 0 0,1 -3,-3 v-38 a3,3 0 0,1 3,-3 z" />
 
-    <!-- Metallic Gold Binder Rings -->
-    <path
-        android:strokeColor="#F5D782"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:pathData="M38,18 L38,27" />
-    <path
-        android:strokeColor="#F5D782"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,18 L54,27" />
-    <path
-        android:strokeColor="#F5D782"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:pathData="M70,18 L70,27" />
+        <!-- Ring Gantungan Kalender -->
+        <path
+            android:fillColor="#FFF8EA"
+            android:pathData="M38,23 h5 v9 h-5 z M65,23 h5 v9 h-5 z" />
 
-    <!-- Notebook Schedule Lines -->
-    <path
-        android:strokeColor="#37322C"
-        android:strokeWidth="1.5"
-        android:pathData="M34,47 L74,47 M34,55 L74,55 M34,63 L74,63 M34,71 L74,71" />
+        <!-- Garis Baris Jadwal (Cokelat Muda) -->
+        <path
+            android:strokeColor="#D4A373"
+            android:strokeWidth="2.5"
+            android:strokeLineCap="round"
+            android:pathData="M38,48 h26 M38,56 h18 M38,64 h24 M38,72 h12" />
 
-    <!-- Uncluttered Luxury Clock Outer Gold Ring -->
-    <path
-        android:strokeColor="#E6C280"
-        android:strokeWidth="2.5"
-        android:fillColor="#201C18"
-        android:pathData="M54,44 A13.5,13.5 0 1,1 53.9,44" />
+        <!-- Badge Jam (Atas Kiri) -->
+        <!-- Lingkaran Luar Cokelat Tua -->
+        <path
+            android:fillColor="#4A2E17"
+            android:pathData="M 35,35 m -11,0 a 11,11 0 1,0 22,0 a 11,11 0 1,0 -22,0" />
 
-    <!-- Clock Ticks (12, 3, 6, 9) -->
-    <path
-        android:strokeColor="#F5D782"
-        android:strokeWidth="1.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,46 L54,49 M66,57.5 L63,57.5 M54,69 L54,66 M42,57.5 L45,57.5" />
+        <!-- Lingkaran Dalam Krim -->
+        <path
+            android:fillColor="#FFF8EA"
+            android:pathData="M 35,35 m -8,0 a 8,8 0 1,0 16,0 a 8,8 0 1,0 -16,0" />
 
-    <!-- Clock Hands (10:10 Position) -->
-    <path
-        android:strokeColor="#FFEBAA"
-        android:strokeWidth="1.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,57.5 L48,51.5" />
-    <path
-        android:strokeColor="#FFEBAA"
-        android:strokeWidth="1.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,57.5 L62,52.5" />
-    <path
-        android:fillColor="#FFD700"
-        android:pathData="M54,57.5 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        <!-- Jarum Jam -->
+        <path
+            android:strokeColor="#4A2E17"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:pathData="M35,35 V30 M35,35 H39" />
 
-    <!-- Refined Smaller Bottom-Right Badge (Shifted Downwards) -->
-    <path
-        android:fillColor="#100E0D"
-        android:pathData="M72,74 m-8.5,0 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0" />
-    <path
-        android:fillColor="#D4AF37"
-        android:strokeColor="#FFEBAA"
-        android:strokeWidth="0.8"
-        android:pathData="M72,74 m-7.5,0 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+        <!-- Tanda Centang / Schedule Done (Cokelat Tua) -->
+        <path
+            android:strokeColor="#4A2E17"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M58,63 L65,70 L77,54" />
 
-    <!-- Crisp Checkmark Icon Inside Refined Badge -->
-    <path
-        android:strokeColor="#141210"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000"
-        android:pathData="M68,74 L71,77 L76.5,69.5" />
+    </group>
 
 </vector>

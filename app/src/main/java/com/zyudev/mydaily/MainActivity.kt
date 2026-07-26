@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import com.zyudev.mydaily.ui.components.NoteDialog
 import com.zyudev.mydaily.ui.components.TaskDialog
 import com.zyudev.mydaily.ui.screens.HomeScreen
 import com.zyudev.mydaily.ui.screens.NotesScreen
+import com.zyudev.mydaily.ui.screens.ProfileScreen
 import com.zyudev.mydaily.ui.screens.ScheduleScreen
 import com.zyudev.mydaily.ui.screens.SettingsScreen
 import com.zyudev.mydaily.ui.theme.*
@@ -98,12 +101,13 @@ fun DailyScheduleApp() {
     var tasks by remember { mutableStateOf(storageManager.loadTasks()) }
     var notes by remember { mutableStateOf(storageManager.loadNotes()) }
 
-    // Dialog States
+    // Dialog & Frame States
     var showTaskDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
     var showNoteDialog by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<Note?>(null) }
     var showFullCalendar by remember { mutableStateOf(false) }
+    var isSettingsFrameOpen by remember { mutableStateOf(false) }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -115,47 +119,52 @@ fun DailyScheduleApp() {
     ) {
         Scaffold(
             bottomBar = {
-                NavigationBar(
-                    containerColor = surface,
-                    tonalElevation = 8.dp
-                ) {
-                    NavScreen.values().forEach { screen ->
-                        val isSelected = currentScreen == screen
-                        val navTitle = when (screen) {
-                            NavScreen.HOME -> strings.navHome
-                            NavScreen.SCHEDULE -> strings.navSchedule
-                            NavScreen.NOTES -> strings.navNotes
-                            NavScreen.SETTINGS -> strings.navSettings
-                        }
+                if (!isSettingsFrameOpen) {
+                    NavigationBar(
+                        containerColor = surface,
+                        tonalElevation = 8.dp
+                    ) {
+                        NavScreen.values().forEach { screen ->
+                            val isSelected = currentScreen == screen
+                            val navTitle = when (screen) {
+                                NavScreen.HOME -> strings.navHome
+                                NavScreen.SCHEDULE -> strings.navSchedule
+                                NavScreen.NOTES -> strings.navNotes
+                                NavScreen.PROFILE -> strings.navProfile
+                            }
 
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = { currentScreen = screen },
-                            label = {
-                                Text(
-                                    text = navTitle,
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) textPrimary else textSecondary
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = { 
+                                    isSettingsFrameOpen = false
+                                    currentScreen = screen 
+                                },
+                                label = {
+                                    Text(
+                                        text = navTitle,
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) textPrimary else textSecondary
+                                    )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (isSelected) screen.selectedIcon else screen.unselectedIcon,
+                                        contentDescription = navTitle,
+                                        tint = if (isSelected) textPrimary else textSecondary
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = bg
                                 )
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (isSelected) screen.selectedIcon else screen.unselectedIcon,
-                                    contentDescription = navTitle,
-                                    tint = if (isSelected) textPrimary else textSecondary
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = bg
                             )
-                        )
+                        }
                     }
                 }
             },
             floatingActionButton = {
-                if (currentScreen == NavScreen.SCHEDULE || currentScreen == NavScreen.NOTES) {
+                if (!isSettingsFrameOpen && (currentScreen == NavScreen.SCHEDULE || currentScreen == NavScreen.NOTES)) {
                     FloatingActionButton(
                         onClick = {
                             if (currentScreen == NavScreen.SCHEDULE) {
@@ -182,102 +191,132 @@ fun DailyScheduleApp() {
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                when (currentScreen) {
-                    NavScreen.HOME -> HomeScreen(
-                        userName = userName,
-                        tasks = tasks,
-                        strings = strings,
-                        bannerBg = bannerBg,
-                        surface = surface,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        line = line,
-                        onToggleTask = { taskId ->
-                            val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
-                            tasks = updated
-                            storageManager.saveTasks(updated)
-                        },
-                        onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE }
-                    )
-                    NavScreen.SCHEDULE -> ScheduleScreen(
-                        tasks = tasks,
-                        selectedDate = selectedDate,
-                        currentWeekStart = currentWeekStart,
-                        strings = strings,
-                        bg = bg,
-                        surface = surface,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        line = line,
-                        onDateSelected = { selectedDate = it },
-                        onPrevWeek = { currentWeekStart = currentWeekStart.minusWeeks(1) },
-                        onNextWeek = { currentWeekStart = currentWeekStart.plusWeeks(1) },
-                        onOpenFullCalendar = { showFullCalendar = true },
-                        onToggleTask = { taskId ->
-                            val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
-                            tasks = updated
-                            storageManager.saveTasks(updated)
-                        },
-                        onEditTask = { task ->
-                            editingTask = task
-                            showTaskDialog = true
-                        },
-                        onDeleteTask = { taskId ->
-                            cancelTaskNotification(context, taskId)
-                            val updated = tasks.filter { it.id != taskId }
-                            tasks = updated
-                            storageManager.saveTasks(updated)
+                AnimatedContent(
+                    targetState = isSettingsFrameOpen,
+                    transitionSpec = {
+                        if (targetState) {
+                            (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(300)))
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(300)))
+                        } else {
+                            (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> -fullWidth }) + fadeIn(animationSpec = tween(300)))
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> fullWidth }) + fadeOut(animationSpec = tween(300)))
                         }
-                    )
-                    NavScreen.NOTES -> NotesScreen(
-                        notes = notes,
-                        strings = strings,
-                        bannerBg = bannerBg,
-                        surface = surface,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        onEditNote = { note ->
-                            editingNote = note
-                            showNoteDialog = true
-                        },
-                        onDeleteNote = { noteId ->
-                            val updated = notes.filter { it.id != noteId }
-                            notes = updated
-                            storageManager.saveNotes(updated)
+                    },
+                    label = "SettingsScreenTransition"
+                ) { settingsOpen ->
+                    if (settingsOpen) {
+                        SettingsScreen(
+                            userName = userName,
+                            onUserNameChange = { newName ->
+                                userName = newName
+                                storageManager.saveUserName(newName)
+                            },
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = { newLang ->
+                                currentLanguage = newLang
+                                storageManager.saveLanguage(newLang.code)
+                            },
+                            isDarkMode = isDarkMode,
+                            onToggleDarkMode = { enabled ->
+                                isDarkMode = enabled
+                                storageManager.saveDarkMode(enabled)
+                            },
+                            isNotificationEnabled = isNotificationEnabled,
+                            onToggleNotification = { enabled ->
+                                isNotificationEnabled = enabled
+                                storageManager.saveNotificationEnabled(enabled)
+                            },
+                            selectedSound = selectedSound,
+                            onSelectSound = { sound ->
+                                selectedSound = sound
+                                storageManager.saveSelectedSound(sound.id)
+                            },
+                            strings = strings,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onBack = { isSettingsFrameOpen = false }
+                        )
+                    } else {
+                        when (currentScreen) {
+                            NavScreen.HOME -> HomeScreen(
+                                userName = userName,
+                                tasks = tasks,
+                                strings = strings,
+                                bannerBg = bannerBg,
+                                surface = surface,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                line = line,
+                                onToggleTask = { taskId ->
+                                    val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
+                                    tasks = updated
+                                    storageManager.saveTasks(updated)
+                                },
+                                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE }
+                            )
+                            NavScreen.SCHEDULE -> ScheduleScreen(
+                                tasks = tasks,
+                                selectedDate = selectedDate,
+                                currentWeekStart = currentWeekStart,
+                                strings = strings,
+                                bg = bg,
+                                surface = surface,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                line = line,
+                                onDateSelected = { selectedDate = it },
+                                onPrevWeek = { currentWeekStart = currentWeekStart.minusWeeks(1) },
+                                onNextWeek = { currentWeekStart = currentWeekStart.plusWeeks(1) },
+                                onOpenFullCalendar = { showFullCalendar = true },
+                                onToggleTask = { taskId ->
+                                    val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
+                                    tasks = updated
+                                    storageManager.saveTasks(updated)
+                                },
+                                onEditTask = { task ->
+                                    editingTask = task
+                                    showTaskDialog = true
+                                },
+                                onDeleteTask = { taskId ->
+                                    cancelTaskNotification(context, taskId)
+                                    val updated = tasks.filter { it.id != taskId }
+                                    tasks = updated
+                                    storageManager.saveTasks(updated)
+                                }
+                            )
+                            NavScreen.NOTES -> NotesScreen(
+                                notes = notes,
+                                strings = strings,
+                                bannerBg = bannerBg,
+                                surface = surface,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                onEditNote = { note ->
+                                    editingNote = note
+                                    showNoteDialog = true
+                                },
+                                onDeleteNote = { noteId ->
+                                    val updated = notes.filter { it.id != noteId }
+                                    notes = updated
+                                    storageManager.saveNotes(updated)
+                                }
+                            )
+                            NavScreen.PROFILE -> ProfileScreen(
+                                userName = userName,
+                                tasks = tasks,
+                                notes = notes,
+                                strings = strings,
+                                bannerBg = bannerBg,
+                                surface = surface,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                line = line,
+                                onOpenSettings = { isSettingsFrameOpen = true }
+                            )
                         }
-                    )
-                    NavScreen.SETTINGS -> SettingsScreen(
-                        userName = userName,
-                        onUserNameChange = { newName ->
-                            userName = newName
-                            storageManager.saveUserName(newName)
-                        },
-                        currentLanguage = currentLanguage,
-                        onSelectLanguage = { newLang ->
-                            currentLanguage = newLang
-                            storageManager.saveLanguage(newLang.code)
-                        },
-                        isDarkMode = isDarkMode,
-                        onToggleDarkMode = { enabled ->
-                            isDarkMode = enabled
-                            storageManager.saveDarkMode(enabled)
-                        },
-                        isNotificationEnabled = isNotificationEnabled,
-                        onToggleNotification = { enabled ->
-                            isNotificationEnabled = enabled
-                            storageManager.saveNotificationEnabled(enabled)
-                        },
-                        selectedSound = selectedSound,
-                        onSelectSound = { sound ->
-                            selectedSound = sound
-                            storageManager.saveSelectedSound(sound.id)
-                        },
-                        strings = strings,
-                        surface = surface,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        line = line
-                    )
+                    }
                 }
             }
         }

@@ -16,8 +16,8 @@ android {
         applicationId = "com.zyudev.mydaily"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.2-beta"
+        versionCode = 3
+        versionName = "Beta v1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

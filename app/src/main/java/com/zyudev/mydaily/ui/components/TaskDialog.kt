@@ -1,9 +1,12 @@
 package com.zyudev.mydaily.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.model.Task
-import com.zyudev.mydaily.ui.theme.FabColor
 import com.zyudev.mydaily.ui.theme.SoftBrown
 import java.time.LocalDate
 
@@ -39,6 +41,9 @@ fun TaskDialog(
     var selectedHour by remember { mutableStateOf(9) }
     var selectedMinute by remember { mutableStateOf(0) }
 
+    var showHourPopup by remember { mutableStateOf(false) }
+    var showMinutePopup by remember { mutableStateOf(false) }
+
     LaunchedEffect(initialTask) {
         initialTask?.time?.let { timeStr ->
             try {
@@ -60,6 +65,9 @@ fun TaskDialog(
         "$h:$m"
     }
 
+    val hourDisplay = if (selectedHour < 10) "0$selectedHour" else "$selectedHour"
+    val minuteDisplay = if (selectedMinute < 10) "0$selectedMinute" else "$selectedMinute"
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = surface,
@@ -73,7 +81,8 @@ fun TaskDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Input Judul Kegiatan
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -87,111 +96,96 @@ fun TaskDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Column {
+                // --- DUAL-BOX TIME PICKER (KIRI: JAM, KANAN: MENIT) ---
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = strings.selectTimeFormat,
-                        fontSize = 13.sp,
+                        text = strings.selectTimePrompt,
+                        fontSize = 12.sp,
                         fontFamily = FontFamily.SansSerif,
                         color = textSecondary,
                         fontWeight = FontWeight.Medium
                     )
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(bg, RoundedCornerShape(12.dp))
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = formattedTime,
-                            fontSize = 28.sp,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(strings.selectHourLabel, fontSize = 11.sp, color = textSecondary, fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items((0..23).toList()) { hour ->
-                            val isSelected = selectedHour == hour
-                            val hourStr = if (hour < 10) "0$hour" else "$hour"
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { selectedHour = hour },
-                                label = { Text(hourStr, fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SoftBrown,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = bg,
-                                    labelColor = textPrimary
-                                )
-                            )
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.selectMinuteLabel, fontSize = 11.sp, color = textSecondary, fontWeight = FontWeight.Medium)
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { selectedMinute = if (selectedMinute > 0) selectedMinute - 1 else 59 },
-                                modifier = Modifier.size(24.dp)
+                        // KOTAK KIRI: JAM (Tekan untuk Buka Pop-up Gulir Jam)
+                        Card(
+                            onClick = { showHourPopup = true },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = bg),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(84.dp)
+                                .border(1.5.dp, SoftBrown, RoundedCornerShape(16.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = textSecondary)
-                            }
-                            Text(
-                                text = if (selectedMinute < 10) "0$selectedMinute" else "$selectedMinute",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                modifier = Modifier.padding(horizontal = 6.dp)
-                            )
-                            IconButton(
-                                onClick = { selectedMinute = if (selectedMinute < 59) selectedMinute + 1 else 0 },
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                Text(
+                                    text = hourDisplay,
+                                    fontSize = 34.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SoftBrown
+                                )
+                                Text(
+                                    text = strings.hourTabLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textSecondary
+                                )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                        // PEMISAH TITIK DUA (:)
+                        Text(
+                            text = ":",
+                            fontSize = 34.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            color = SoftBrown,
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
 
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55)) { min ->
-                            val isSelected = selectedMinute == min
-                            val minStr = if (min < 10) "0$min" else "$min"
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { selectedMinute = min },
-                                label = { Text(":$minStr", fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SoftBrown,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = bg,
-                                    labelColor = textPrimary
+                        // KOTAK KANAN: MENIT (Tekan untuk Buka Pop-up Gulir Menit)
+                        Card(
+                            onClick = { showMinutePopup = true },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = bg),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(84.dp)
+                                .border(1.5.dp, SoftBrown, RoundedCornerShape(16.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = minuteDisplay,
+                                    fontSize = 34.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SoftBrown
                                 )
-                            )
+                                Text(
+                                    text = strings.minuteTabLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -213,6 +207,141 @@ fun TaskDialog(
                     disabledContainerColor = SoftBrown.copy(alpha = 0.4f),
                     disabledContentColor = Color.White.copy(alpha = 0.6f)
                 )
+            ) {
+                Text(strings.save, color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.cancel, color = textSecondary)
+            }
+        }
+    )
+
+    // --- POP-UP DIALOG GULIR JAM (00 - 23) ---
+    if (showHourPopup) {
+        ScrollablePickerModalDialog(
+            title = strings.selectHourLabel,
+            items = (0..23).toList(),
+            selectedVal = selectedHour,
+            formatVal = { if (it < 10) "0$it" else "$it" },
+            strings = strings,
+            surface = surface,
+            bg = bg,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            onDismiss = { showHourPopup = false },
+            onConfirm = { hour ->
+                selectedHour = hour
+                showHourPopup = false
+                showMinutePopup = true // Otomatis buka pop-up menit untuk kenyamanan pengguna
+            }
+        )
+    }
+
+    // --- POP-UP DIALOG GULIR MENIT (00 - 59 MURNI) ---
+    if (showMinutePopup) {
+        ScrollablePickerModalDialog(
+            title = strings.selectMinuteLabel,
+            items = (0..59).toList(),
+            selectedVal = selectedMinute,
+            formatVal = { if (it < 10) "0$it" else "$it" },
+            strings = strings,
+            surface = surface,
+            bg = bg,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            onDismiss = { showMinutePopup = false },
+            onConfirm = { min ->
+                selectedMinute = min
+                showMinutePopup = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun ScrollablePickerModalDialog(
+    title: String,
+    items: List<Int>,
+    selectedVal: Int,
+    formatVal: (Int) -> String,
+    strings: AppStrings,
+    surface: Color,
+    bg: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var tempVal by remember { mutableStateOf(selectedVal) }
+    val initialIndex = remember { items.indexOf(selectedVal).coerceAtLeast(0) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initialIndex - 2).coerceAtLeast(0))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = surface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Gulir ke atas / bawah untuk memilih",
+                    fontSize = 12.sp,
+                    color = textSecondary
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // List Vertikal Gulir (Scrollable Wheel)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(items) { valItem ->
+                        val isSelected = tempVal == valItem
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.7f)
+                                .height(46.dp)
+                                .background(
+                                    color = if (isSelected) SoftBrown else bg,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { tempVal = valItem },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = formatVal(valItem),
+                                fontSize = if (isSelected) 22.sp else 16.sp,
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) Color.White else textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(tempVal) },
+                colors = ButtonDefaults.buttonColors(containerColor = SoftBrown)
             ) {
                 Text(strings.save, color = Color.White)
             }

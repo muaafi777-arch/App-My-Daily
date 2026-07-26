@@ -25,6 +25,8 @@ import com.zyudev.mydaily.data.AppStrings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+import androidx.compose.ui.text.style.TextOverflow
+
 @Composable
 fun HeaderSection(
     selectedDate: LocalDate,
@@ -39,7 +41,7 @@ fun HeaderSection(
     onNextWeek: () -> Unit,
     onOpenFullCalendar: () -> Unit
 ) {
-    val monthYearFormat = DateTimeFormatter.ofPattern("EEEE, MMMM yyyy", strings.locale)
+    val monthYearFormat = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", strings.locale)
 
     Column(
         modifier = Modifier
@@ -48,7 +50,7 @@ fun HeaderSection(
                 color = surface,
                 shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
             )
-            .padding(top = 40.dp, bottom = 20.dp, start = 24.dp, end = 24.dp)
+            .padding(top = 36.dp, bottom = 20.dp, start = 16.dp, end = 16.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -61,14 +63,19 @@ fun HeaderSection(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onOpenFullCalendar() }
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onOpenFullCalendar() }
             ) {
                 Text(
                     text = selectedDate.format(monthYearFormat),
                     fontFamily = FontFamily.Serif,
-                    fontSize = 17.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = textPrimary
+                    color = textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
@@ -83,6 +90,7 @@ fun HeaderSection(
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Week", tint = textSecondary)
             }
         }
+
 
         Spacer(modifier = Modifier.height(16.dp))
 
