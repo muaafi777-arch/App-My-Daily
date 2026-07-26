@@ -128,6 +128,6 @@ class StorageManager(context: Context) {
     fun loadLanguage(): String = prefs.getString("app_language", "id") ?: "id"
 
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
-    fun loadUserName(): String = prefs.getString("user_name", "") ?: ""
+    fun loadUserName(): String = prefs.getString("user_name", "User") ?: "User"
 }
 

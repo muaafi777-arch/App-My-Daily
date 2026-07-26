@@ -2,6 +2,7 @@ package com.zyudev.mydaily.receiver
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,11 +11,11 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import com.zyudev.mydaily.MainActivity
 import com.zyudev.mydaily.data.StorageManager
 import com.zyudev.mydaily.data.getAppStrings
 import com.zyudev.mydaily.data.scheduleTaskNotification
 import com.zyudev.mydaily.model.AppLanguage
-import com.zyudev.mydaily.model.AppSound
 
 class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -39,9 +40,30 @@ class NotificationReceiver : BroadcastReceiver() {
             return
         }
 
-        val title = intent.getStringExtra("title") ?: "Jadwal Harian"
-        val time = intent.getStringExtra("time") ?: ""
+        val title = intent.getStringExtra("title") ?: "Jadwal"
+        
+        val langCode = storageManager.loadLanguage()
+        val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
+        val strings = getAppStrings(language)
 
+        val notifTitle = "${strings.notifTitlePrefix} $title"
+        val notifContent = strings.notifBodyContent
+
+        // Intent untuk membuka aplikasi secara otomatis saat notifikasi ditekan
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            openAppIntent,
+            pendingIntentFlags
+        )
 
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -83,10 +105,12 @@ class NotificationReceiver : BroadcastReceiver() {
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("PENGINGAT JADWAL: $title")
-            .setContentText("Kegiatan Anda ($time) dimulai sekarang!")
+            .setContentTitle(notifTitle)
+            .setContentText(notifContent)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notifContent))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSound(soundUri)
+            .setContentIntent(pendingIntent)
             .setAutoCancel(true)
 
         notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
