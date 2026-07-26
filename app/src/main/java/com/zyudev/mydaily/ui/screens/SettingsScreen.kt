@@ -1,8 +1,5 @@
 package com.zyudev.mydaily.ui.screens
 
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,10 +48,10 @@ fun SettingsScreen(
     textSecondary: Color,
     line: Color
 ) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
     
     var tempUserName by remember(userName) { mutableStateOf(userName) }
+
     val isUserNameChanged = tempUserName != userName
     var showSoundDialog by remember { mutableStateOf(false) }
 

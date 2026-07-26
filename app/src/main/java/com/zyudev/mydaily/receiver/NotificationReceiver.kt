@@ -20,6 +20,11 @@ class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val storageManager = StorageManager(context)
 
+        // Respect notification enabled setting
+        if (!storageManager.loadNotificationEnabled() && intent.action != Intent.ACTION_BOOT_COMPLETED) {
+            return
+        }
+
         // Reset & reschedule alarms when device reboots
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             if (storageManager.loadNotificationEnabled()) {
@@ -36,6 +41,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
         val title = intent.getStringExtra("title") ?: "Jadwal Harian"
         val time = intent.getStringExtra("time") ?: ""
+
 
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

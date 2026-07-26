@@ -4,15 +4,21 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.zyudev.mydaily.data.db.AppDatabase
+import com.zyudev.mydaily.data.db.NoteEntity
+import com.zyudev.mydaily.data.db.TaskEntity
 import com.zyudev.mydaily.model.AppSound
 import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
 import org.json.JSONArray
-import org.json.JSONObject
 import java.time.LocalDate
 
 class StorageManager(context: Context) {
     private val appContext = context.applicationContext
+    private val database = AppDatabase.getDatabase(appContext)
+    private val taskDao = database.taskDao()
+    private val noteDao = database.noteDao()
+
     private val prefs: SharedPreferences = try {
         val masterKey = MasterKey.Builder(appContext)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -30,76 +36,83 @@ class StorageManager(context: Context) {
         appContext.getSharedPreferences("daily_schedule_prefs", Context.MODE_PRIVATE)
     }
 
-    fun saveTasks(tasks: List<Task>) {
-        val jsonArray = JSONArray()
-        tasks.forEach { task ->
-            val obj = JSONObject().apply {
-                put("id", task.id)
-                put("date", task.date.toString())
-                put("time", task.time)
-                put("title", task.title)
-                put("isCompleted", task.isCompleted)
+    init {
+        migrateLegacyDataIfNecessary()
+    }
+
+    private fun migrateLegacyDataIfNecessary() {
+        val legacyTasksJson = prefs.getString("saved_tasks", null)
+        if (!legacyTasksJson.isNullOrEmpty()) {
+            try {
+                val jsonArray = JSONArray(legacyTasksJson)
+                val legacyTasks = mutableListOf<TaskEntity>()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    legacyTasks.add(
+                        TaskEntity(
+                            id = obj.getString("id"),
+                            date = LocalDate.parse(obj.getString("date")),
+                            time = obj.getString("time"),
+                            title = obj.getString("title"),
+                            isCompleted = obj.getBoolean("isCompleted")
+                        )
+                    )
+                }
+                if (legacyTasks.isNotEmpty()) {
+                    taskDao.insertTasks(legacyTasks)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-            jsonArray.put(obj)
+            prefs.edit().remove("saved_tasks").apply()
         }
-        prefs.edit().putString("saved_tasks", jsonArray.toString()).apply()
+
+        val legacyNotesJson = prefs.getString("saved_notes", null)
+        if (!legacyNotesJson.isNullOrEmpty()) {
+            try {
+                val jsonArray = JSONArray(legacyNotesJson)
+                val legacyNotes = mutableListOf<NoteEntity>()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    legacyNotes.add(
+                        NoteEntity(
+                            id = obj.getString("id"),
+                            title = obj.getString("title"),
+                            content = obj.getString("content"),
+                            dateCreated = LocalDate.parse(obj.getString("dateCreated"))
+                        )
+                    )
+                }
+                if (legacyNotes.isNotEmpty()) {
+                    noteDao.insertNotes(legacyNotes)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            prefs.edit().remove("saved_notes").apply()
+        }
+    }
+
+    fun saveTasks(tasks: List<Task>) {
+        taskDao.deleteAllTasks()
+        if (tasks.isNotEmpty()) {
+            taskDao.insertTasks(tasks.map { TaskEntity.fromTask(it) })
+        }
     }
 
     fun loadTasks(): List<Task> {
-        val jsonString = prefs.getString("saved_tasks", null) ?: return emptyList()
-        val list = mutableListOf<Task>()
-        try {
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val task = Task(
-                    id = obj.getString("id"),
-                    date = LocalDate.parse(obj.getString("date")),
-                    time = obj.getString("time"),
-                    title = obj.getString("title"),
-                    isCompleted = obj.getBoolean("isCompleted")
-                )
-                list.add(task)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return list
+        return taskDao.getAllTasks().map { it.toTask() }
     }
 
     fun saveNotes(notes: List<Note>) {
-        val jsonArray = JSONArray()
-        notes.forEach { note ->
-            val obj = JSONObject().apply {
-                put("id", note.id)
-                put("title", note.title)
-                put("content", note.content)
-                put("dateCreated", note.dateCreated.toString())
-            }
-            jsonArray.put(obj)
+        noteDao.deleteAllNotes()
+        if (notes.isNotEmpty()) {
+            noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
         }
-        prefs.edit().putString("saved_notes", jsonArray.toString()).apply()
     }
 
     fun loadNotes(): List<Note> {
-        val jsonString = prefs.getString("saved_notes", null) ?: return emptyList()
-        val list = mutableListOf<Note>()
-        try {
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val note = Note(
-                    id = obj.getString("id"),
-                    title = obj.getString("title"),
-                    content = obj.getString("content"),
-                    dateCreated = LocalDate.parse(obj.getString("dateCreated"))
-                )
-                list.add(note)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return list
+        return noteDao.getAllNotes().map { it.toNote() }
     }
 
     fun saveDarkMode(enabled: Boolean) = prefs.edit().putBoolean("is_dark_mode", enabled).apply()
@@ -117,3 +130,4 @@ class StorageManager(context: Context) {
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
     fun loadUserName(): String = prefs.getString("user_name", "") ?: ""
 }
+
