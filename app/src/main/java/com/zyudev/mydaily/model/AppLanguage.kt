@@ -6,7 +6,7 @@ enum class AppLanguage(val code: String, val displayName: String) {
 
     companion object {
         fun fromCode(code: String): AppLanguage {
-            return values().firstOrNull { it.code == code } ?: INDONESIAN
+            return entries.firstOrNull { it.code == code } ?: INDONESIAN
         }
     }
 }

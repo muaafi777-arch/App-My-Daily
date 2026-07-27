@@ -9,7 +9,7 @@ enum class AppSound(val id: String, val rawFileName: String?) {
 
     companion object {
         fun fromId(id: String?): AppSound {
-            return values().find { it.id == id } ?: DEFAULT
+            return entries.firstOrNull { it.id == id } ?: DEFAULT
         }
     }
 }

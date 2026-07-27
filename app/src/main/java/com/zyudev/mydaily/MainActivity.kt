@@ -72,8 +72,7 @@ fun MyDailyApp() {
 
     // State Pengaturan (Tema & Bahasa)
     var isDarkMode by remember { mutableStateOf(storageManager.loadDarkMode()) }
-    var currentLanguageCode by remember { mutableStateOf(storageManager.loadLanguage()) }
-    var currentLanguage by remember { mutableStateOf(AppLanguage.fromCode(currentLanguageCode)) }
+    var currentLanguage by remember { mutableStateOf(AppLanguage.fromCode(storageManager.loadLanguage())) }
     val strings = getAppStrings(currentLanguage)
 
     var isNotificationEnabled by remember { mutableStateOf(storageManager.loadNotificationEnabled()) }

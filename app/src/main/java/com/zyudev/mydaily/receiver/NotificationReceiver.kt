@@ -30,11 +30,10 @@ class NotificationReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             if (storageManager.loadNotificationEnabled()) {
                 val langCode = storageManager.loadLanguage()
-                val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
-                val strings = getAppStrings(language)
+                val strings = getAppStrings(AppLanguage.fromCode(langCode))
                 val tasks = storageManager.loadTasks()
                 tasks.filter { !it.isCompleted }.forEach { task ->
-                    scheduleTaskNotification(context, task, strings)
+                    scheduleTaskNotification(context, task, strings, showToast = false)
                 }
             }
             return
@@ -43,8 +42,7 @@ class NotificationReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Jadwal"
         
         val langCode = storageManager.loadLanguage()
-        val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
-        val strings = getAppStrings(language)
+        val strings = getAppStrings(AppLanguage.fromCode(langCode))
 
         val notifTitle = "${strings.notifTitlePrefix} $title"
         val notifContent = strings.notifBodyContent

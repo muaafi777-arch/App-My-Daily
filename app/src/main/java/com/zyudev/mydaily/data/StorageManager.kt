@@ -8,6 +8,7 @@ import com.zyudev.mydaily.data.db.AppDatabase
 import com.zyudev.mydaily.data.db.NoteEntity
 import com.zyudev.mydaily.data.db.TaskEntity
 import com.zyudev.mydaily.model.AppSound
+import com.zyudev.mydaily.model.FocusGoal
 import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
 import org.json.JSONArray
@@ -131,7 +132,7 @@ class StorageManager(context: Context) {
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
     fun loadUserName(): String = prefs.getString("user_name", "User") ?: "User"
 
-    fun saveFocusGoals(goals: List<com.zyudev.mydaily.model.FocusGoal>) {
+    fun saveFocusGoals(goals: List<FocusGoal>) {
         try {
             val jsonArray = JSONArray()
             goals.forEach { goal ->
@@ -144,10 +145,10 @@ class StorageManager(context: Context) {
                     put("startDate", goal.startDate.toString())
                     put("lastCompletedDate", goal.lastCompletedDate?.toString() ?: "")
                     val completedDatesArr = JSONArray()
-                    goal.completedDates.forEach { completedDatesArr.put(it.toString() as Any) }
+                    goal.completedDates.forEach { completedDatesArr.put(it.toString()) }
                     put("completedDates", completedDatesArr)
                 }
-                jsonArray.put(obj as Any)
+                jsonArray.put(obj)
             }
             prefs.edit().putString("saved_focus_goals", jsonArray.toString()).apply()
         } catch (e: Exception) {
@@ -155,9 +156,9 @@ class StorageManager(context: Context) {
         }
     }
 
-    fun loadFocusGoals(): List<com.zyudev.mydaily.model.FocusGoal> {
+    fun loadFocusGoals(): List<FocusGoal> {
         val jsonStr = prefs.getString("saved_focus_goals", null) ?: return emptyList()
-        val list = mutableListOf<com.zyudev.mydaily.model.FocusGoal>()
+        val list = mutableListOf<FocusGoal>()
         try {
             val jsonArray = JSONArray(jsonStr)
             for (i in 0 until jsonArray.length()) {
@@ -169,12 +170,12 @@ class StorageManager(context: Context) {
                     for (j in 0 until completedDatesArr.length()) {
                         try {
                             completedDatesList.add(LocalDate.parse(completedDatesArr.getString(j)))
-                        } catch (e: Exception) {}
+                        } catch (_: Exception) {}
                     }
                 }
 
                 list.add(
-                    com.zyudev.mydaily.model.FocusGoal(
+                    FocusGoal(
                         id = obj.getString("id"),
                         title = obj.getString("title"),
                         time = obj.getString("time"),

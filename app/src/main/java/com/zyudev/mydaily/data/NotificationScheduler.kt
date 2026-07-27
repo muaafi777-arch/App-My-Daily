@@ -12,7 +12,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-fun scheduleTaskNotification(context: Context, task: Task, strings: AppStrings) {
+fun scheduleTaskNotification(context: Context, task: Task, strings: AppStrings, showToast: Boolean = true) {
     val appContext = context.applicationContext
     val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(appContext, NotificationReceiver::class.java).apply {
@@ -55,17 +55,21 @@ fun scheduleTaskNotification(context: Context, task: Task, strings: AppStrings) 
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
                 }
 
-                Toast.makeText(
-                    context,
-                    "${strings.notifScheduledToast} ${task.time}",
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (showToast) {
+                    Toast.makeText(
+                        context,
+                        "${strings.notifScheduledToast} ${task.time}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             } else {
-                Toast.makeText(
-                    context,
-                    strings.timePassedToast,
-                    Toast.LENGTH_LONG
-                ).show()
+                if (showToast) {
+                    Toast.makeText(
+                        context,
+                        strings.timePassedToast,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     } catch (e: Exception) {
