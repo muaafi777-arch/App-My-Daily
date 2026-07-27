@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -44,7 +46,7 @@ import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.model.isTaskTimePassed
 import com.zyudev.mydaily.ui.components.FullMonthCalendarDialog
-import com.zyudev.mydaily.ui.components.NoteDialog
+
 import com.zyudev.mydaily.ui.components.SidebarDrawer
 import com.zyudev.mydaily.ui.components.TaskDialog
 import com.zyudev.mydaily.ui.screens.FocusModeScreen
@@ -76,17 +78,79 @@ enum class NavScreen(val index: Int) {
 @Composable
 fun MyDailyApp() {
     val context = LocalContext.current
-    val storageManager = remember { StorageManager(context) }
     val scope = rememberCoroutineScope()
 
-    // State Pengaturan (Tema & Bahasa)
-    var isDarkMode by remember { mutableStateOf(storageManager.loadDarkMode()) }
-    var currentLanguage by remember { mutableStateOf(AppLanguage.fromCode(storageManager.loadLanguage())) }
-    val strings = getAppStrings(currentLanguage)
+    var isAppReady by remember { mutableStateOf(false) }
+    var storageManagerOpt by remember { mutableStateOf<StorageManager?>(null) }
 
-    var isNotificationEnabled by remember { mutableStateOf(storageManager.loadNotificationEnabled()) }
-    var selectedSound by remember { mutableStateOf(storageManager.loadSelectedSound()) }
-    var userName by remember { mutableStateOf(storageManager.loadUserName()) }
+    // State Pengaturan (Tema & Bahasa)
+    var isDarkMode by remember { mutableStateOf(false) }
+    var currentLanguage by remember { mutableStateOf(AppLanguage.INDONESIAN) }
+
+    var isNotificationEnabled by remember { mutableStateOf(true) }
+    var selectedSound by remember { mutableStateOf(com.zyudev.mydaily.model.AppSound.DEFAULT) }
+    var userName by remember { mutableStateOf("User") }
+    
+    // Persistent State
+    var tasks by remember { mutableStateOf<List<Task>>(emptyList()) }
+    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
+    var focusGoals by remember { mutableStateOf<List<FocusGoal>>(emptyList()) }
+    var noteFolders by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val sm = StorageManager(context)
+            sm.initialize()
+            
+            val darkMode = sm.loadDarkMode()
+            val langStr = sm.loadLanguage()
+            val notif = sm.loadNotificationEnabled()
+            val sound = sm.loadSelectedSound()
+            val name = sm.loadUserName()
+            
+            val initialTasks = sm.loadTasks()
+            val initialNotes = sm.loadNotes()
+            val initialFocusGoals = sm.loadFocusGoals()
+            val initialFolders = sm.loadNoteFolders()
+            
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                storageManagerOpt = sm
+                isDarkMode = darkMode
+                currentLanguage = AppLanguage.fromCode(langStr)
+                isNotificationEnabled = notif
+                selectedSound = sound
+                userName = name
+                tasks = initialTasks
+                notes = initialNotes
+                focusGoals = initialFocusGoals
+                noteFolders = initialFolders
+                isAppReady = true
+            }
+        }
+    }
+
+    if (!isAppReady || storageManagerOpt == null) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(WarmCream),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "MyDaily",
+                    fontSize = 32.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = SoftBrown
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                CircularProgressIndicator(color = SoftBrown)
+            }
+        }
+        return
+    }
+
+    val storageManager = storageManagerOpt!!
+    val strings = getAppStrings(currentLanguage)
 
     // Dynamic Theme Palette
     val bg = if (isDarkMode) DarkBackground else WarmCream
@@ -126,44 +190,24 @@ fun MyDailyApp() {
         }
     }
 
-    // Persistent State
-    var tasks by remember { mutableStateOf<List<Task>>(emptyList()) }
-    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
-    var focusGoals by remember { mutableStateOf<List<FocusGoal>>(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        storageManager.initialize()
-        tasks = storageManager.loadTasks()
-        notes = storageManager.loadNotes()
-        focusGoals = storageManager.loadFocusGoals()
-    }
-
-    // Gabungkan Tugas Biasa dengan Target Fokus Aktif untuk Tampilan (dioptimasi: hanya 2 minggu sekitar hari ini)
     val displayTasks: List<Task> = remember(tasks, focusGoals) {
-        val today = LocalDate.now()
-        val windowStart = today.minusDays(7)
-        val windowEnd = today.plusDays(7)
         val focusTasksList = mutableListOf<Task>()
         focusGoals.forEach { goal ->
             val endGoalDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
-            val rangeStart = maxOf(goal.startDate, windowStart)
-            val rangeEnd = minOf(endGoalDate, windowEnd)
-            if (!rangeStart.isAfter(rangeEnd)) {
-                var curr = rangeStart
-                while (!curr.isAfter(rangeEnd)) {
-                    focusTasksList.add(
-                        Task(
-                            id = "focus_${goal.id}_$curr",
-                            date = curr,
-                            time = goal.time,
-                            title = goal.title,
-                            isCompleted = goal.isCompletedForDate(curr),
-                            isFocusTask = true,
-                            focusGoalId = goal.id
-                        )
+            var curr = goal.startDate
+            while (!curr.isAfter(endGoalDate)) {
+                focusTasksList.add(
+                    Task(
+                        id = "focus_${goal.id}_$curr",
+                        date = curr,
+                        time = goal.time,
+                        title = goal.title,
+                        isCompleted = goal.isCompletedForDate(curr),
+                        isFocusTask = true,
+                        focusGoalId = goal.id
                     )
-                    curr = curr.plusDays(1)
-                }
+                )
+                curr = curr.plusDays(1)
             }
         }
         tasks + focusTasksList
@@ -172,7 +216,7 @@ fun MyDailyApp() {
     // Dialog & Frame States
     var showTaskDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
-    var showNoteDialog by remember { mutableStateOf(false) }
+
     var editingNote by remember { mutableStateOf<Note?>(null) }
     var showFullCalendar by remember { mutableStateOf(false) }
     var isSettingsFrameOpen by remember { mutableStateOf(false) }
@@ -181,11 +225,6 @@ fun MyDailyApp() {
     var isNotesFrameOpen by remember { mutableStateOf(false) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
     var activeNoteForEditor by remember { mutableStateOf<Note?>(null) }
-    var noteFolders by remember { mutableStateOf<List<String>>(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        noteFolders = storageManager.loadNoteFolders()
-    }
 
     // Auto-refresh notes & folders from Storage whenever Notes frame opens or App resumes from background
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -223,19 +262,16 @@ fun MyDailyApp() {
     BackHandler(enabled = showTaskDialog && !showFullCalendar) {
         showTaskDialog = false
     }
-    BackHandler(enabled = showNoteDialog && !showTaskDialog && !showFullCalendar) {
-        showNoteDialog = false
-    }
-    BackHandler(enabled = isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
+    BackHandler(enabled = isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar) {
         isFocusModeOpen = false
     }
     BackHandler(enabled = isSidebarOpen) {
         isSidebarOpen = false
     }
-    BackHandler(enabled = isSettingsFrameOpen && !isSidebarOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
+    BackHandler(enabled = isSettingsFrameOpen && !isSidebarOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar) {
         isSettingsFrameOpen = false
     }
-    BackHandler(enabled = !isSidebarOpen && !isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar && currentScreen != NavScreen.HOME) {
+    BackHandler(enabled = !isSidebarOpen && !isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar && currentScreen != NavScreen.HOME) {
         currentScreen = NavScreen.HOME
     }
 
@@ -463,7 +499,9 @@ fun MyDailyApp() {
                                 focusGoals = updated
                                 scope.launch { storageManager.saveFocusGoals(updated) }
                                 if (isNotificationEnabled) {
-                                    scheduleFocusGoalNotifications(context, newGoal, strings)
+                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        scheduleFocusGoalNotifications(context, newGoal, strings)
+                                    }
                                 }
                             },
                             onToggleGoalDone = { goalId ->
@@ -494,7 +532,9 @@ fun MyDailyApp() {
                             onDeleteGoal = { goalId ->
                                 val goalToDelete = focusGoals.find { it.id == goalId }
                                 goalToDelete?.let {
-                                    cancelFocusGoalNotifications(context, it)
+                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        cancelFocusGoalNotifications(context, it)
+                                    }
                                 }
                                 val updated = focusGoals.filter { it.id != goalId }
                                 focusGoals = updated
@@ -647,34 +687,6 @@ fun MyDailyApp() {
             )
         }
 
-        // Note Add/Edit Dialog
-        if (showNoteDialog) {
-            NoteDialog(
-                initialNote = editingNote,
-                strings = strings,
-                surface = surface,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                line = line,
-                onDismiss = {
-                    showNoteDialog = false
-                    editingNote = null
-                },
-                onSave = { savedNote ->
-                    if (editingNote != null) {
-                        val updated = notes.map { if (it.id == savedNote.id) savedNote else it }
-                        notes = updated
-                        scope.launch { storageManager.saveNotes(updated) }
-                    } else {
-                        val updated = notes + savedNote
-                        notes = updated
-                        scope.launch { storageManager.saveNotes(updated) }
-                    }
-                    showNoteDialog = false
-                    editingNote = null
-                }
-            )
-        }
 
         // Sidebar Menu Drawer Sheet
         if (isSidebarOpen) {

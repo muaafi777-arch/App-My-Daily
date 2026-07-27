@@ -129,5 +129,21 @@ class NotificationReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
 
         notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+        
+        val focusGoalId = intent.getStringExtra("focusGoalId")
+        if (focusGoalId != null) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val focusGoals = storageManager.loadFocusGoals()
+                    val goal = focusGoals.find { it.id == focusGoalId }
+                    if (goal != null) {
+                        scheduleFocusGoalNotifications(context, goal, strings, showToast = false)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        }
     }
 }

@@ -13,6 +13,7 @@ import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
 import org.json.JSONArray
 import org.json.JSONObject
+
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,96 +23,51 @@ class StorageManager(context: Context) {
     private val database = AppDatabase.getDatabase(appContext)
     private val taskDao = database.taskDao()
     private val noteDao = database.noteDao()
-    private val documentSync = DocumentStorageSync(appContext)
+    private val prefs: SharedPreferences = appContext.getSharedPreferences("daily_schedule_prefs_standard", Context.MODE_PRIVATE)
 
-    private val prefs: SharedPreferences = try {
-        val masterKey = MasterKey.Builder(appContext)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
+    private fun migrateFromEncryptedPrefsIfNecessary() {
+        if (!prefs.getBoolean("migrated_from_encrypted", false)) {
+            try {
+                val masterKey = MasterKey.Builder(appContext)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
 
-        EncryptedSharedPreferences.create(
-            appContext,
-            "encrypted_daily_schedule_prefs",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    } catch (e: Exception) {
-        // Fallback for devices without Hardware Keystore support
-        appContext.getSharedPreferences("daily_schedule_prefs", Context.MODE_PRIVATE)
+                val oldPrefs = EncryptedSharedPreferences.create(
+                    appContext,
+                    "encrypted_daily_schedule_prefs",
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+                
+                if (oldPrefs.all.isNotEmpty()) {
+                    val editor = prefs.edit()
+                    for ((key, value) in oldPrefs.all) {
+                        when (value) {
+                            is String -> editor.putString(key, value)
+                            is Boolean -> editor.putBoolean(key, value)
+                            is Int -> editor.putInt(key, value)
+                            is Float -> editor.putFloat(key, value)
+                            is Long -> editor.putLong(key, value)
+                        }
+                    }
+                    editor.putBoolean("migrated_from_encrypted", true)
+                    editor.apply()
+                    oldPrefs.edit().clear().apply()
+                } else {
+                    prefs.edit().putBoolean("migrated_from_encrypted", true).apply()
+                }
+            } catch (e: Exception) {
+                // If it fails, possibly Keystore is locked or no data exists.
+                // Mark as migrated to prevent repeating heavy Keystore operations.
+                prefs.edit().putBoolean("migrated_from_encrypted", true).apply()
+            }
+        }
     }
 
     suspend fun initialize() {
         withContext(Dispatchers.IO) {
-            migrateLegacyDataIfNecessary()
-            try {
-                documentSync.cleanUpLegacyPublicDir()
-                val dbNotes = noteDao.getAllNotes()
-                if (dbNotes.isEmpty()) {
-                    val docNotes = documentSync.readNotesFromDocuments()
-                    if (docNotes.isNotEmpty()) {
-                        noteDao.insertNotes(docNotes.map { NoteEntity.fromNote(it) })
-                        saveNoteFolders(documentSync.readFoldersFromDocuments())
-                    }
-                } else {
-                    documentSync.syncNotesToDocuments(dbNotes.map { it.toNote() }, loadNoteFolders())
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    private suspend fun migrateLegacyDataIfNecessary() {
-        val legacyTasksJson = prefs.getString("saved_tasks", null)
-        if (!legacyTasksJson.isNullOrEmpty()) {
-            try {
-                val jsonArray = JSONArray(legacyTasksJson)
-                val legacyTasks = mutableListOf<TaskEntity>()
-                for (i in 0 until jsonArray.length()) {
-                    val obj = jsonArray.getJSONObject(i)
-                    legacyTasks.add(
-                        TaskEntity(
-                            id = obj.getString("id"),
-                            date = LocalDate.parse(obj.getString("date")),
-                            time = obj.getString("time"),
-                            title = obj.getString("title"),
-                            isCompleted = obj.getBoolean("isCompleted")
-                        )
-                    )
-                }
-                if (legacyTasks.isNotEmpty()) {
-                    taskDao.insertTasks(legacyTasks)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            prefs.edit().remove("saved_tasks").apply()
-        }
-
-        val legacyNotesJson = prefs.getString("saved_notes", null)
-        if (!legacyNotesJson.isNullOrEmpty()) {
-            try {
-                val jsonArray = JSONArray(legacyNotesJson)
-                val legacyNotes = mutableListOf<NoteEntity>()
-                for (i in 0 until jsonArray.length()) {
-                    val obj = jsonArray.getJSONObject(i)
-                    legacyNotes.add(
-                        NoteEntity(
-                            id = obj.getString("id"),
-                            title = obj.getString("title"),
-                            content = obj.getString("content"),
-                            dateCreated = LocalDate.parse(obj.getString("dateCreated"))
-                        )
-                    )
-                }
-                if (legacyNotes.isNotEmpty()) {
-                    noteDao.insertNotes(legacyNotes)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            prefs.edit().remove("saved_notes").apply()
+            migrateFromEncryptedPrefsIfNecessary()
         }
     }
 
@@ -142,7 +98,6 @@ class StorageManager(context: Context) {
                 if (notes.isNotEmpty()) {
                     noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
                 }
-                documentSync.syncNotesToDocuments(notes, loadNoteFolders())
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -245,7 +200,6 @@ class StorageManager(context: Context) {
             val jsonArray = JSONArray()
             folders.forEach { jsonArray.put(it) }
             prefs.edit().putString("saved_note_folders", jsonArray.toString()).apply()
-            documentSync.syncNotesToDocuments(loadNotes(), folders)
         }
     }
 

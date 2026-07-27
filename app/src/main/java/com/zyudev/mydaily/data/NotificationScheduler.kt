@@ -5,10 +5,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.model.FocusGoal
 import com.zyudev.mydaily.receiver.NotificationReceiver
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -19,6 +22,10 @@ fun scheduleTaskNotification(context: Context, task: Task, strings: AppStrings, 
     val intent = Intent(appContext, NotificationReceiver::class.java).apply {
         putExtra("title", task.title)
         putExtra("time", task.time)
+        putExtra("taskId", task.id)
+        if (task.isFocusTask && task.focusGoalId != null) {
+            putExtra("focusGoalId", task.focusGoalId)
+        }
     }
 
     val pendingIntent = PendingIntent.getBroadcast(
@@ -57,19 +64,23 @@ fun scheduleTaskNotification(context: Context, task: Task, strings: AppStrings, 
                 }
 
                 if (showToast) {
-                    Toast.makeText(
-                        context,
-                        "${strings.notifScheduledToast} ${task.time}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Handler(Looper.getMainLooper()).post {
+                        Toast.makeText(
+                            context,
+                            "${strings.notifScheduledToast} ${task.time}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             } else {
                 if (showToast) {
-                    Toast.makeText(
-                        context,
-                        strings.timePassedToast,
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Handler(Looper.getMainLooper()).post {
+                        Toast.makeText(
+                            context,
+                            strings.timePassedToast,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -94,27 +105,35 @@ fun cancelTaskNotification(context: Context, taskId: String) {
 }
 
 fun scheduleFocusGoalNotifications(context: Context, goal: FocusGoal, strings: AppStrings, showToast: Boolean = true) {
-    var scheduledCount = 0
     val endDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
-    var curr = goal.startDate
-    while (!curr.isAfter(endDate)) {
+    
+    val today = LocalDate.now()
+    var curr = if (goal.startDate.isBefore(today)) today else goal.startDate
+
+    var scheduled = false
+    while (!curr.isAfter(endDate) && !scheduled) {
         if (!goal.isCompletedForDate(curr)) {
-            val virtualTask = Task(
-                id = "focus_${goal.id}_$curr",
-                date = curr,
-                time = goal.time,
-                title = goal.title,
-                isCompleted = false,
-                isFocusTask = true,
-                focusGoalId = goal.id
-            )
-            scheduleTaskNotification(context, virtualTask, strings, showToast = false)
-            scheduledCount++
+            val isPassed = curr == today && com.zyudev.mydaily.model.isTaskTimePassed(today, goal.time)
+            if (!isPassed) {
+                val virtualTask = Task(
+                    id = "focus_${goal.id}_$curr",
+                    date = curr,
+                    time = goal.time,
+                    title = goal.title,
+                    isCompleted = false,
+                    isFocusTask = true,
+                    focusGoalId = goal.id
+                )
+                scheduleTaskNotification(context, virtualTask, strings, showToast = false)
+                scheduled = true
+            }
         }
         curr = curr.plusDays(1)
     }
-    if (showToast && scheduledCount > 0) {
-        Toast.makeText(context, "${strings.notifScheduledToast} ${goal.time}", Toast.LENGTH_SHORT).show()
+    if (showToast && scheduled) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context, "${strings.notifScheduledToast} ${goal.time}", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 

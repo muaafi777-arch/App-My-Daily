@@ -236,10 +236,15 @@ fun AddFocusGoalDialog(
                     value = customDaysInput,
                     onValueChange = { input ->
                         val filtered = input.filter { it.isDigit() }
-                        customDaysInput = filtered
-                        val parsed = filtered.toIntOrNull()
-                        if (parsed != null && parsed > 0) {
-                            selectedTargetDays = parsed
+                        var parsed = filtered.toIntOrNull()
+                        if (parsed != null) {
+                            if (parsed > 365) parsed = 365
+                            customDaysInput = parsed.toString()
+                            if (parsed > 0) {
+                                selectedTargetDays = parsed
+                            }
+                        } else {
+                            customDaysInput = ""
                         }
                     },
                     label = { Text(strings.customDaysFieldLabel, fontSize = 12.sp, color = textSecondary) },
