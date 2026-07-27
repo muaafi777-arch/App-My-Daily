@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun FullMonthCalendarDialog(
     selectedDate: LocalDate,
-    tasks: List<Task>,
+    tasks: List<Task> = emptyList(),
     strings: AppStrings,
     bg: Color,
     surface: Color,
@@ -38,7 +38,9 @@ fun FullMonthCalendarDialog(
     var displayMonth by remember { mutableStateOf(selectedDate.withDayOfMonth(1)) }
     val daysInMonth = displayMonth.lengthOfMonth()
     val firstDayOfWeek = displayMonth.dayOfWeek.value
-    val monthTitleFormat = DateTimeFormatter.ofPattern("MMMM yyyy", strings.locale)
+    val monthTitleFormat = remember(strings.locale) { DateTimeFormatter.ofPattern("MMMM yyyy", strings.locale) }
+    
+    val taskDatesSet = remember(tasks) { tasks.map { it.date }.toSet() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -102,7 +104,7 @@ fun FullMonthCalendarDialog(
                                     val date = displayMonth.withDayOfMonth(dayNumber)
                                     val isSelected = date == selectedDate
                                     val isToday = date == LocalDate.now()
-                                    val hasTasks = tasks.any { it.date == date }
+                                    val hasTasks = taskDatesSet.contains(date)
 
                                     Box(
                                         modifier = Modifier

@@ -16,8 +16,8 @@ android {
         applicationId = "com.zyudev.mydaily"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "Beta v1.3"
+        versionCode = 4
+        versionName = "Beta v1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -27,7 +27,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

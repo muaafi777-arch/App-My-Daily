@@ -4,41 +4,60 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import com.zyudev.mydaily.data.StorageManager
 import com.zyudev.mydaily.data.cancelTaskNotification
+import com.zyudev.mydaily.data.scheduleFocusGoalNotifications
+import com.zyudev.mydaily.data.cancelFocusGoalNotifications
 import com.zyudev.mydaily.data.getAppStrings
 import com.zyudev.mydaily.data.scheduleTaskNotification
 import com.zyudev.mydaily.model.AppLanguage
-import com.zyudev.mydaily.model.NavScreen
+import com.zyudev.mydaily.model.FocusGoal
 import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
+import com.zyudev.mydaily.model.isTaskTimePassed
 import com.zyudev.mydaily.ui.components.FullMonthCalendarDialog
-import com.zyudev.mydaily.ui.components.NoteDialog
+
+import com.zyudev.mydaily.ui.components.SidebarDrawer
 import com.zyudev.mydaily.ui.components.TaskDialog
+import com.zyudev.mydaily.ui.screens.FocusModeScreen
 import com.zyudev.mydaily.ui.screens.HomeScreen
+import com.zyudev.mydaily.ui.screens.NoteEditorScreen
 import com.zyudev.mydaily.ui.screens.NotesScreen
 import com.zyudev.mydaily.ui.screens.ProfileScreen
 import com.zyudev.mydaily.ui.screens.ScheduleScreen
 import com.zyudev.mydaily.ui.screens.SettingsScreen
 import com.zyudev.mydaily.ui.theme.*
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -47,49 +66,93 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DailyScheduleApp()
+            MyDailyApp()
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+enum class NavScreen(val index: Int) {
+    HOME(0), SCHEDULE(1), PROFILE(2)
+}
+
 @Composable
-fun DailyScheduleApp() {
+fun MyDailyApp() {
     val context = LocalContext.current
-    val storageManager = remember { StorageManager(context) }
+    val scope = rememberCoroutineScope()
 
-    var currentScreen by remember { mutableStateOf(NavScreen.HOME) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
-    var currentWeekStart by remember { 
-        mutableStateOf(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) 
-    }
+    var isAppReady by remember { mutableStateOf(false) }
+    var storageManagerOpt by remember { mutableStateOf<StorageManager?>(null) }
 
-    // Persistent App Language State
-    var currentLanguage by remember { 
-        val savedLang = storageManager.loadLanguage()
-        val lang = if (savedLang == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
-        mutableStateOf(lang) 
-    }
-    val strings = remember(currentLanguage) { getAppStrings(currentLanguage) }
+    // State Pengaturan (Tema & Bahasa)
+    var isDarkMode by remember { mutableStateOf(false) }
+    var currentLanguage by remember { mutableStateOf(AppLanguage.INDONESIAN) }
 
-    // Persistent App Settings State
-    var isDarkMode by remember { mutableStateOf(storageManager.loadDarkMode()) }
-    var isNotificationEnabled by remember { mutableStateOf(storageManager.loadNotificationEnabled()) }
-    var selectedSound by remember { mutableStateOf(storageManager.loadSelectedSound()) }
-    var userName by remember { mutableStateOf(storageManager.loadUserName()) }
-
-    // Android 13+ Notification Permission Launcher
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    var isNotificationEnabled by remember { mutableStateOf(true) }
+    var selectedSound by remember { mutableStateOf(com.zyudev.mydaily.model.AppSound.DEFAULT) }
+    var userName by remember { mutableStateOf("User") }
+    
+    // Persistent State
+    var tasks by remember { mutableStateOf<List<Task>>(emptyList()) }
+    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
+    var focusGoals by remember { mutableStateOf<List<FocusGoal>>(emptyList()) }
+    var noteFolders by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val sm = StorageManager(context)
+            sm.initialize()
+            
+            val darkMode = sm.loadDarkMode()
+            val langStr = sm.loadLanguage()
+            val notif = sm.loadNotificationEnabled()
+            val sound = sm.loadSelectedSound()
+            val name = sm.loadUserName()
+            
+            val initialTasks = sm.loadTasks()
+            val initialNotes = sm.loadNotes()
+            val initialFocusGoals = sm.loadFocusGoals()
+            val initialFolders = sm.loadNoteFolders()
+            
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                storageManagerOpt = sm
+                isDarkMode = darkMode
+                currentLanguage = AppLanguage.fromCode(langStr)
+                isNotificationEnabled = notif
+                selectedSound = sound
+                userName = name
+                tasks = initialTasks
+                notes = initialNotes
+                focusGoals = initialFocusGoals
+                noteFolders = initialFolders
+                isAppReady = true
+            }
         }
     }
 
-    // Dynamic Theme Color Mapping
+    if (!isAppReady || storageManagerOpt == null) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(WarmCream),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "MyDaily",
+                    fontSize = 32.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = SoftBrown
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                CircularProgressIndicator(color = SoftBrown)
+            }
+        }
+        return
+    }
+
+    val storageManager = storageManagerOpt!!
+    val strings = getAppStrings(currentLanguage)
+
+    // Dynamic Theme Palette
     val bg = if (isDarkMode) DarkBackground else WarmCream
     val surface = if (isDarkMode) DarkSurface else Color.White
     val textPrimary = if (isDarkMode) DarkText else DarkGray
@@ -97,17 +160,158 @@ fun DailyScheduleApp() {
     val line = if (isDarkMode) DarkLine else MutedLine
     val bannerBg = if (isDarkMode) DarkBannerBg else SoftBrown
 
-    // Persistent State
-    var tasks by remember { mutableStateOf(storageManager.loadTasks()) }
-    var notes by remember { mutableStateOf(storageManager.loadNotes()) }
+    // State Launcher Izin Notifikasi (Android 13+)
+    val requestPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) {
+            isNotificationEnabled = false
+            storageManager.saveNotificationEnabled(false)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // State Navigasi Utama & Tanggal
+    var currentScreen by remember { mutableStateOf(NavScreen.HOME) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var currentWeekStart by remember { mutableStateOf(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) }
+
+    // Reset tanggal ke Hari Ini saat beralih dari Layar Jadwal
+    LaunchedEffect(currentScreen) {
+        if (currentScreen != NavScreen.SCHEDULE) {
+            val today = LocalDate.now()
+            selectedDate = today
+            currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        }
+    }
+
+    val displayTasks: List<Task> = remember(tasks, focusGoals) {
+        val focusTasksList = mutableListOf<Task>()
+        focusGoals.forEach { goal ->
+            val endGoalDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
+            var curr = goal.startDate
+            while (!curr.isAfter(endGoalDate)) {
+                focusTasksList.add(
+                    Task(
+                        id = "focus_${goal.id}_$curr",
+                        date = curr,
+                        time = goal.time,
+                        title = goal.title,
+                        isCompleted = goal.isCompletedForDate(curr),
+                        isFocusTask = true,
+                        focusGoalId = goal.id
+                    )
+                )
+                curr = curr.plusDays(1)
+            }
+        }
+        tasks + focusTasksList
+    }
 
     // Dialog & Frame States
     var showTaskDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
-    var showNoteDialog by remember { mutableStateOf(false) }
+
     var editingNote by remember { mutableStateOf<Note?>(null) }
     var showFullCalendar by remember { mutableStateOf(false) }
     var isSettingsFrameOpen by remember { mutableStateOf(false) }
+    var isFocusModeOpen by remember { mutableStateOf(false) }
+    var isSidebarOpen by remember { mutableStateOf(false) }
+    var isNotesFrameOpen by remember { mutableStateOf(false) }
+    var isNoteEditorOpen by remember { mutableStateOf(false) }
+    var activeNoteForEditor by remember { mutableStateOf<Note?>(null) }
+
+    // Auto-refresh notes & folders from Storage whenever Notes frame opens or App resumes from background
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, isNotesFrameOpen) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    notes = storageManager.loadNotes()
+                    noteFolders = storageManager.loadNoteFolders()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (isNotesFrameOpen) {
+            scope.launch {
+                notes = storageManager.loadNotes()
+                noteFolders = storageManager.loadNoteFolders()
+            }
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    // Handle System Back Button (Hardware / Gesture Back)
+    BackHandler(enabled = showFullCalendar) {
+        showFullCalendar = false
+    }
+    BackHandler(enabled = isNoteEditorOpen) {
+        isNoteEditorOpen = false
+    }
+    BackHandler(enabled = isNotesFrameOpen && !isNoteEditorOpen) {
+        isNotesFrameOpen = false
+    }
+    BackHandler(enabled = showTaskDialog && !showFullCalendar) {
+        showTaskDialog = false
+    }
+    BackHandler(enabled = isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar) {
+        isFocusModeOpen = false
+    }
+    BackHandler(enabled = isSidebarOpen) {
+        isSidebarOpen = false
+    }
+    BackHandler(enabled = isSettingsFrameOpen && !isSidebarOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar) {
+        isSettingsFrameOpen = false
+    }
+    BackHandler(enabled = !isSidebarOpen && !isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showFullCalendar && currentScreen != NavScreen.HOME) {
+        currentScreen = NavScreen.HOME
+    }
+
+    // Task Toggle Handler
+    val handleToggleTask: (String) -> Unit = { taskId ->
+        val targetTask = displayTasks.find { it.id == taskId }
+        if (targetTask != null && !targetTask.isCompleted && !isTaskTimePassed(targetTask.date, targetTask.time)) {
+            Toast.makeText(context, strings.taskTimeNotReachedToast, Toast.LENGTH_SHORT).show()
+        } else {
+            if (taskId.startsWith("focus_")) {
+                val parts = taskId.split("_")
+                if (parts.size >= 3) {
+                    val goalId = parts[1]
+                    val dateStr = parts[2]
+                    val targetDate = LocalDate.parse(dateStr)
+                    val updatedGoals = focusGoals.map { goal ->
+                        if (goal.id == goalId) {
+                            val alreadyDone = goal.isCompletedForDate(targetDate)
+                            val newCompletedDates = if (alreadyDone) {
+                                goal.completedDates.filter { it != targetDate }
+                            } else {
+                                goal.completedDates + targetDate
+                            }
+                            goal.copy(
+                                completedDates = newCompletedDates,
+                                completedDays = newCompletedDates.size,
+                                lastCompletedDate = if (!alreadyDone) targetDate else goal.lastCompletedDate
+                            )
+                        } else goal
+                    }
+                    focusGoals = updatedGoals
+                    scope.launch { storageManager.saveFocusGoals(updatedGoals) }
+                }
+            } else {
+                val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
+                tasks = updated
+                scope.launch { storageManager.saveTasks(updated) }
+            }
+        }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -119,68 +323,80 @@ fun DailyScheduleApp() {
     ) {
         Scaffold(
             bottomBar = {
-                if (!isSettingsFrameOpen) {
+                if (!isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen) {
                     NavigationBar(
                         containerColor = surface,
-                        tonalElevation = 8.dp
+                        contentColor = textPrimary
                     ) {
-                        NavScreen.values().forEach { screen ->
-                            val isSelected = currentScreen == screen
-                            val navTitle = when (screen) {
-                                NavScreen.HOME -> strings.navHome
-                                NavScreen.SCHEDULE -> strings.navSchedule
-                                NavScreen.NOTES -> strings.navNotes
-                                NavScreen.PROFILE -> strings.navProfile
-                            }
-
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { 
-                                    isSettingsFrameOpen = false
-                                    currentScreen = screen 
-                                },
-                                label = {
-                                    Text(
-                                        text = navTitle,
-                                        fontFamily = FontFamily.SansSerif,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) textPrimary else textSecondary
-                                    )
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) screen.selectedIcon else screen.unselectedIcon,
-                                        contentDescription = navTitle,
-                                        tint = if (isSelected) textPrimary else textSecondary
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = bg
+                        NavigationBarItem(
+                            selected = currentScreen == NavScreen.HOME,
+                            onClick = { currentScreen = NavScreen.HOME },
+                            label = { Text(strings.navHome) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentScreen == NavScreen.HOME) Icons.Filled.Home else Icons.Outlined.Home,
+                                    contentDescription = strings.navHome
                                 )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SoftBrown,
+                                selectedTextColor = SoftBrown,
+                                unselectedIconColor = textSecondary,
+                                unselectedTextColor = textSecondary,
+                                indicatorColor = SoftBrown.copy(alpha = 0.2f)
                             )
-                        }
+                        )
+                        NavigationBarItem(
+                            selected = currentScreen == NavScreen.SCHEDULE,
+                            onClick = { currentScreen = NavScreen.SCHEDULE },
+                            label = { Text(strings.navSchedule) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentScreen == NavScreen.SCHEDULE) Icons.Filled.DateRange else Icons.Outlined.DateRange,
+                                    contentDescription = strings.navSchedule
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SoftBrown,
+                                selectedTextColor = SoftBrown,
+                                unselectedIconColor = textSecondary,
+                                unselectedTextColor = textSecondary,
+                                indicatorColor = SoftBrown.copy(alpha = 0.2f)
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = currentScreen == NavScreen.PROFILE,
+                            onClick = { currentScreen = NavScreen.PROFILE },
+                            label = { Text(strings.navProfile) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentScreen == NavScreen.PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
+                                    contentDescription = strings.navProfile
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SoftBrown,
+                                selectedTextColor = SoftBrown,
+                                unselectedIconColor = textSecondary,
+                                unselectedTextColor = textSecondary,
+                                indicatorColor = SoftBrown.copy(alpha = 0.2f)
+                            )
+                        )
                     }
                 }
             },
             floatingActionButton = {
-                if (!isSettingsFrameOpen && (currentScreen == NavScreen.SCHEDULE || currentScreen == NavScreen.NOTES)) {
+                if (!isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && currentScreen == NavScreen.SCHEDULE) {
                     FloatingActionButton(
                         onClick = {
-                            if (currentScreen == NavScreen.SCHEDULE) {
-                                editingTask = null
-                                showTaskDialog = true
-                            } else {
-                                editingNote = null
-                                showNoteDialog = true
-                            }
+                            editingTask = null
+                            showTaskDialog = true
                         },
-                        containerColor = FabColor,
+                        containerColor = SoftBrown,
                         contentColor = Color.White,
-                        shape = CircleShape,
-                        elevation = FloatingActionButtonDefaults.elevation(4.dp)
+                        shape = CircleShape
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add")
+                        Icon(Icons.Filled.Add, contentDescription = "Add Task")
                     }
                 }
             },
@@ -192,19 +408,141 @@ fun DailyScheduleApp() {
                     .padding(paddingValues)
             ) {
                 AnimatedContent(
-                    targetState = isSettingsFrameOpen,
+                    targetState = Pair(Pair(isNoteEditorOpen, isNotesFrameOpen), Pair(Pair(isSettingsFrameOpen, isFocusModeOpen), currentScreen)),
                     transitionSpec = {
-                        if (targetState) {
-                            (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(300)))
-                                .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(300)))
+                        val targetNav = targetState.second.second
+                        val initialNav = initialState.second.second
+                        val isNavigatingRight = targetNav.index >= initialNav.index
+
+                        if (isNavigatingRight) {
+                            slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> fullWidth })
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> -fullWidth }))
                         } else {
-                            (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> -fullWidth }) + fadeIn(animationSpec = tween(300)))
-                                .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> fullWidth }) + fadeOut(animationSpec = tween(300)))
-                        }
+                            slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> -fullWidth })
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> fullWidth }))
+                        } using SizeTransform(clip = false)
                     },
-                    label = "SettingsScreenTransition"
-                ) { settingsOpen ->
-                    if (settingsOpen) {
+                    label = "MainScreenTransition"
+                ) { (editorAndNotes, settingsFocusScreen) ->
+                    val (editorOpen, notesFrameOpen) = editorAndNotes
+                    val (settingsAndFocus, screen) = settingsFocusScreen
+                    val (settingsOpen, focusOpen) = settingsAndFocus
+                    if (editorOpen) {
+                        NoteEditorScreen(
+                            initialNote = activeNoteForEditor,
+                            folders = noteFolders,
+                            strings = strings,
+                            bg = bg,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onSaveNote = { savedNote ->
+                                val exists = notes.any { it.id == savedNote.id }
+                                val updatedNotes = if (exists) {
+                                    notes.map { if (it.id == savedNote.id) savedNote else it }
+                                } else {
+                                    notes + savedNote
+                                }
+                                notes = updatedNotes
+                                scope.launch { storageManager.saveNotes(updatedNotes) }
+                                isNoteEditorOpen = false
+                            },
+                            onDeleteNote = { noteId ->
+                                val updatedNotes = notes.filter { it.id != noteId }
+                                notes = updatedNotes
+                                scope.launch { storageManager.saveNotes(updatedNotes) }
+                                isNoteEditorOpen = false
+                            },
+                            onBack = { isNoteEditorOpen = false }
+                        )
+                    } else if (notesFrameOpen) {
+                        NotesScreen(
+                            notes = notes,
+                            folders = noteFolders,
+                            strings = strings,
+                            bg = bg,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onOpenEditor = { note ->
+                                activeNoteForEditor = note
+                                isNoteEditorOpen = true
+                            },
+                            onAddFolder = { newFolder ->
+                                if (!noteFolders.contains(newFolder)) {
+                                    val updatedFolders = noteFolders + newFolder
+                                    noteFolders = updatedFolders
+                                    scope.launch { storageManager.saveNoteFolders(updatedFolders) }
+                                }
+                            },
+                            onBack = { isNotesFrameOpen = false }
+                        )
+                    } else if (focusOpen) {
+                        FocusModeScreen(
+                            focusGoals = focusGoals,
+                            strings = strings,
+                            bg = bg,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onAddGoal = { title, time, days, startDate ->
+                                val newGoal = FocusGoal(
+                                    title = title,
+                                    time = time,
+                                    targetDays = days,
+                                    startDate = startDate
+                                )
+                                val updated = focusGoals + newGoal
+                                focusGoals = updated
+                                scope.launch { storageManager.saveFocusGoals(updated) }
+                                if (isNotificationEnabled) {
+                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        scheduleFocusGoalNotifications(context, newGoal, strings)
+                                    }
+                                }
+                            },
+                            onToggleGoalDone = { goalId ->
+                                 val todayDate = LocalDate.now()
+                                 val goalToToggle = focusGoals.find { it.id == goalId }
+                                 if (goalToToggle != null && !goalToToggle.isCompletedForDate(todayDate) && !isTaskTimePassed(todayDate, goalToToggle.time)) {
+                                     Toast.makeText(context, strings.taskTimeNotReachedToast, Toast.LENGTH_SHORT).show()
+                                 } else {
+                                     val updatedGoals = focusGoals.map { goal ->
+                                         if (goal.id == goalId) {
+                                             val alreadyDone = goal.isCompletedForDate(todayDate)
+                                             val newCompletedDates = if (alreadyDone) {
+                                                 goal.completedDates.filter { it != todayDate }
+                                             } else {
+                                                 goal.completedDates + todayDate
+                                             }
+                                             goal.copy(
+                                                 completedDates = newCompletedDates,
+                                                 completedDays = newCompletedDates.size,
+                                                 lastCompletedDate = if (!alreadyDone) todayDate else goal.lastCompletedDate
+                                             )
+                                         } else goal
+                                     }
+                                     focusGoals = updatedGoals
+                                     scope.launch { storageManager.saveFocusGoals(updatedGoals) }
+                                 }
+                             },
+                            onDeleteGoal = { goalId ->
+                                val goalToDelete = focusGoals.find { it.id == goalId }
+                                goalToDelete?.let {
+                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        cancelFocusGoalNotifications(context, it)
+                                    }
+                                }
+                                val updated = focusGoals.filter { it.id != goalId }
+                                focusGoals = updated
+                                scope.launch { storageManager.saveFocusGoals(updated) }
+                            },
+                            onBack = { isFocusModeOpen = false }
+                        )
+                    } else if (settingsOpen) {
                         SettingsScreen(
                             userName = userName,
                             onUserNameChange = { newName ->
@@ -239,27 +577,23 @@ fun DailyScheduleApp() {
                             onBack = { isSettingsFrameOpen = false }
                         )
                     } else {
-                        when (currentScreen) {
+                        when (screen) {
                             NavScreen.HOME -> HomeScreen(
                                 userName = userName,
-                                tasks = tasks,
+                                tasks = displayTasks,
                                 strings = strings,
                                 bannerBg = bannerBg,
                                 surface = surface,
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 line = line,
-                                onToggleTask = { taskId ->
-                                    val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
-                                    tasks = updated
-                                    storageManager.saveTasks(updated)
-                                },
-                                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE }
+                                onToggleTask = handleToggleTask,
+                                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE },
+                                onOpenSidebar = { isSidebarOpen = true }
                             )
                             NavScreen.SCHEDULE -> ScheduleScreen(
-                                tasks = tasks,
+                                tasks = displayTasks,
                                 selectedDate = selectedDate,
-                                currentWeekStart = currentWeekStart,
                                 strings = strings,
                                 bg = bg,
                                 surface = surface,
@@ -267,14 +601,7 @@ fun DailyScheduleApp() {
                                 textSecondary = textSecondary,
                                 line = line,
                                 onDateSelected = { selectedDate = it },
-                                onPrevWeek = { currentWeekStart = currentWeekStart.minusWeeks(1) },
-                                onNextWeek = { currentWeekStart = currentWeekStart.plusWeeks(1) },
-                                onOpenFullCalendar = { showFullCalendar = true },
-                                onToggleTask = { taskId ->
-                                    val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
-                                    tasks = updated
-                                    storageManager.saveTasks(updated)
-                                },
+                                onToggleTask = handleToggleTask,
                                 onEditTask = { task ->
                                     editingTask = task
                                     showTaskDialog = true
@@ -283,29 +610,12 @@ fun DailyScheduleApp() {
                                     cancelTaskNotification(context, taskId)
                                     val updated = tasks.filter { it.id != taskId }
                                     tasks = updated
-                                    storageManager.saveTasks(updated)
-                                }
-                            )
-                            NavScreen.NOTES -> NotesScreen(
-                                notes = notes,
-                                strings = strings,
-                                bannerBg = bannerBg,
-                                surface = surface,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                onEditNote = { note ->
-                                    editingNote = note
-                                    showNoteDialog = true
-                                },
-                                onDeleteNote = { noteId ->
-                                    val updated = notes.filter { it.id != noteId }
-                                    notes = updated
-                                    storageManager.saveNotes(updated)
+                                    scope.launch { storageManager.saveTasks(updated) }
                                 }
                             )
                             NavScreen.PROFILE -> ProfileScreen(
                                 userName = userName,
-                                tasks = tasks,
+                                tasks = displayTasks,
                                 notes = notes,
                                 strings = strings,
                                 bannerBg = bannerBg,
@@ -313,7 +623,8 @@ fun DailyScheduleApp() {
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 line = line,
-                                onOpenSettings = { isSettingsFrameOpen = true }
+                                onOpenSettings = { isSettingsFrameOpen = true },
+                                onOpenFocusMode = { isFocusModeOpen = true }
                             )
                         }
                     }
@@ -325,7 +636,7 @@ fun DailyScheduleApp() {
         if (showFullCalendar) {
             FullMonthCalendarDialog(
                 selectedDate = selectedDate,
-                tasks = tasks,
+                tasks = displayTasks,
                 strings = strings,
                 bg = bg,
                 surface = surface,
@@ -339,7 +650,7 @@ fun DailyScheduleApp() {
             )
         }
 
-        // Task Dialog
+        // Task Add/Edit Dialog
         if (showTaskDialog) {
             TaskDialog(
                 initialTask = editingTask,
@@ -350,43 +661,49 @@ fun DailyScheduleApp() {
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 line = line,
-                onDismiss = { showTaskDialog = false },
-                onSave = { taskToSave ->
-                    val updated = if (editingTask == null) {
-                        tasks + taskToSave
+                onDismiss = {
+                    showTaskDialog = false
+                    editingTask = null
+                },
+                onSave = { savedTask ->
+                    if (editingTask != null) {
+                        val updated = tasks.map { if (it.id == savedTask.id) savedTask else it }
+                        tasks = updated
+                        scope.launch { storageManager.saveTasks(updated) }
+                        if (isNotificationEnabled) {
+                            scheduleTaskNotification(context, savedTask, strings)
+                        }
                     } else {
-                        tasks.map { if (it.id == taskToSave.id) taskToSave else it }
-                    }
-                    tasks = updated
-                    storageManager.saveTasks(updated)
-                    if (isNotificationEnabled) {
-                        scheduleTaskNotification(context, taskToSave, strings)
+                        val updated = tasks + savedTask
+                        tasks = updated
+                        scope.launch { storageManager.saveTasks(updated) }
+                        if (isNotificationEnabled) {
+                            scheduleTaskNotification(context, savedTask, strings)
+                        }
                     }
                     showTaskDialog = false
+                    editingTask = null
                 }
             )
         }
 
-        // Note Dialog
-        if (showNoteDialog) {
-            NoteDialog(
-                initialNote = editingNote,
+
+        // Sidebar Menu Drawer Sheet
+        if (isSidebarOpen) {
+            SidebarDrawer(
+                userName = userName,
                 strings = strings,
+                bannerBg = bannerBg,
                 surface = surface,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 line = line,
-                onDismiss = { showNoteDialog = false },
-                onSave = { noteToSave ->
-                    val updated = if (editingNote == null) {
-                        notes + noteToSave
-                    } else {
-                        notes.map { if (it.id == noteToSave.id) noteToSave else it }
-                    }
-                    notes = updated
-                    storageManager.saveNotes(updated)
-                    showNoteDialog = false
-                }
+                onDismiss = { isSidebarOpen = false },
+                onOpenSettings = { isSettingsFrameOpen = true },
+                onOpenFocusMode = { isFocusModeOpen = true },
+                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE },
+                onNavigateToNotes = { isNotesFrameOpen = true },
+                onNavigateToProfile = { currentScreen = NavScreen.PROFILE }
             )
         }
     }

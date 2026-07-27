@@ -7,5 +7,6 @@ data class Note(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val content: String,
+    val folderName: String = "Umum",
     val dateCreated: LocalDate = LocalDate.now()
 )

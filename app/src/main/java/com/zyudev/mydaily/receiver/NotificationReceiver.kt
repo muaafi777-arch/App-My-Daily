@@ -15,7 +15,12 @@ import com.zyudev.mydaily.MainActivity
 import com.zyudev.mydaily.data.StorageManager
 import com.zyudev.mydaily.data.getAppStrings
 import com.zyudev.mydaily.data.scheduleTaskNotification
+import com.zyudev.mydaily.data.scheduleFocusGoalNotifications
 import com.zyudev.mydaily.model.AppLanguage
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -28,13 +33,24 @@ class NotificationReceiver : BroadcastReceiver() {
 
         // Reset & reschedule alarms when device reboots
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            if (storageManager.loadNotificationEnabled()) {
-                val langCode = storageManager.loadLanguage()
-                val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
-                val strings = getAppStrings(language)
-                val tasks = storageManager.loadTasks()
-                tasks.filter { !it.isCompleted }.forEach { task ->
-                    scheduleTaskNotification(context, task, strings)
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    if (storageManager.loadNotificationEnabled()) {
+                        val langCode = storageManager.loadLanguage()
+                        val strings = getAppStrings(AppLanguage.fromCode(langCode))
+                        val tasks = storageManager.loadTasks()
+                        tasks.filter { !it.isCompleted }.forEach { task ->
+                            scheduleTaskNotification(context, task, strings, showToast = false)
+                        }
+                        
+                        val focusGoals = storageManager.loadFocusGoals()
+                        focusGoals.forEach { goal ->
+                            scheduleFocusGoalNotifications(context, goal, strings, showToast = false)
+                        }
+                    }
+                } finally {
+                    pendingResult.finish()
                 }
             }
             return
@@ -43,8 +59,7 @@ class NotificationReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Jadwal"
         
         val langCode = storageManager.loadLanguage()
-        val language = if (langCode == "en") AppLanguage.ENGLISH else AppLanguage.INDONESIAN
-        val strings = getAppStrings(language)
+        val strings = getAppStrings(AppLanguage.fromCode(langCode))
 
         val notifTitle = "${strings.notifTitlePrefix} $title"
         val notifContent = strings.notifBodyContent
@@ -114,5 +129,21 @@ class NotificationReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
 
         notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+        
+        val focusGoalId = intent.getStringExtra("focusGoalId")
+        if (focusGoalId != null) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val focusGoals = storageManager.loadFocusGoals()
+                    val goal = focusGoals.find { it.id == focusGoalId }
+                    if (goal != null) {
+                        scheduleFocusGoalNotifications(context, goal, strings, showToast = false)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        }
     }
 }

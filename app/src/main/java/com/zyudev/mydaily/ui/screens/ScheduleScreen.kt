@@ -1,12 +1,8 @@
 package com.zyudev.mydaily.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,7 +24,6 @@ import java.time.format.DateTimeFormatter
 fun ScheduleScreen(
     tasks: List<Task>,
     selectedDate: LocalDate,
-    currentWeekStart: LocalDate,
     strings: AppStrings,
     bg: Color,
     surface: Color,
@@ -36,9 +31,6 @@ fun ScheduleScreen(
     textSecondary: Color,
     line: Color,
     onDateSelected: (LocalDate) -> Unit,
-    onPrevWeek: () -> Unit,
-    onNextWeek: () -> Unit,
-    onOpenFullCalendar: () -> Unit,
     onToggleTask: (String) -> Unit,
     onEditTask: (Task) -> Unit,
     onDeleteTask: (String) -> Unit
@@ -48,18 +40,15 @@ fun ScheduleScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // --- HEADER KALENDER FULL SATU BULAN ---
         HeaderSection(
             selectedDate = selectedDate,
-            currentWeekStart = currentWeekStart,
+            tasks = tasks,
             strings = strings,
-            bg = bg,
             surface = surface,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            onDateSelected = onDateSelected,
-            onPrevWeek = onPrevWeek,
-            onNextWeek = onNextWeek,
-            onOpenFullCalendar = onOpenFullCalendar
+            onDateSelected = onDateSelected
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -71,26 +60,14 @@ fun ScheduleScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onOpenFullCalendar() }
-            ) {
-                Text(
-                    text = if (selectedDate == LocalDate.now()) strings.todaysSchedule 
-                           else selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d", strings.locale)),
-                    fontSize = 18.sp,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Medium,
-                    color = textPrimary
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.Outlined.DateRange,
-                    contentDescription = "Open Calendar",
-                    tint = textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            Text(
+                text = if (selectedDate == LocalDate.now()) strings.todaysSchedule 
+                       else selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", strings.locale)),
+                fontSize = 18.sp,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary
+            )
 
             Text(
                 text = "${filteredTasks.size} ${strings.tasksCount}",
@@ -117,6 +94,7 @@ fun ScheduleScreen(
                 items(filteredTasks, key = { it.id }) { task ->
                     TaskItem(
                         task = task,
+                        strings = strings,
                         surface = surface,
                         textPrimary = textPrimary,
                         textSecondary = textSecondary,

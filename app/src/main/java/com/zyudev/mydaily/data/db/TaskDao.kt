@@ -10,20 +10,20 @@ import androidx.room.Update
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks")
-    fun getAllTasks(): List<TaskEntity>
+    suspend fun getAllTasks(): List<TaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insertTask(task: TaskEntity)
+    suspend fun insertTask(task: TaskEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insertTasks(tasks: List<TaskEntity>)
+    suspend fun insertTasks(tasks: List<TaskEntity>)
 
     @Update
-    fun updateTask(task: TaskEntity)
+    suspend fun updateTask(task: TaskEntity)
 
     @Delete
-    fun deleteTask(task: TaskEntity)
+    suspend fun deleteTask(task: TaskEntity)
 
     @Query("DELETE FROM tasks")
-    fun deleteAllTasks()
+    suspend fun deleteAllTasks()
 }
