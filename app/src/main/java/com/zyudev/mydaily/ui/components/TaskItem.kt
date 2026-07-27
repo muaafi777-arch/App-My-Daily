@@ -12,7 +12,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +38,10 @@ fun TaskItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val textSecondaryFaded = remember(textSecondary) { textSecondary.copy(alpha = 0.6f) }
+    val softBrownLight = remember { SoftBrown.copy(alpha = 0.15f) }
+    val deleteRedFaded = remember { DeleteRed.copy(alpha = 0.8f) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -72,13 +76,13 @@ fun TaskItem(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        ElevatedCard(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggle() },
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.elevatedCardColors(containerColor = surface),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+            colors = CardDefaults.cardColors(containerColor = surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -101,7 +105,7 @@ fun TaskItem(
                     Text(
                         text = task.title,
                         fontSize = 14.sp,
-                        color = if (task.isCompleted) textSecondary.copy(alpha = 0.6f) else textPrimary,
+                        color = if (task.isCompleted) textSecondaryFaded else textPrimary,
                         textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                     )
 
@@ -109,7 +113,7 @@ fun TaskItem(
                         Spacer(modifier = Modifier.height(2.dp))
                         Box(
                             modifier = Modifier
-                                .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                                .background(color = softBrownLight, shape = RoundedCornerShape(6.dp))
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +153,7 @@ fun TaskItem(
                     Spacer(modifier = Modifier.width(4.dp))
 
                     IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = DeleteRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = deleteRedFaded, modifier = Modifier.size(16.dp))
                     }
                 }
             }

@@ -91,7 +91,7 @@ fun ScheduleScreen(
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(filteredTasks, key = { "${it.id}_${it.isCompleted}" }) { task ->
+                items(filteredTasks, key = { it.id }) { task ->
                     TaskItem(
                         task = task,
                         strings = strings,

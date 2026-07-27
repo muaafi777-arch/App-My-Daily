@@ -7,6 +7,8 @@ import com.zyudev.mydaily.model.Note
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class DocumentStorageSync(private val context: Context) {
 
@@ -47,12 +49,13 @@ class DocumentStorageSync(private val context: Context) {
     }
 
     private fun sanitizeFileName(name: String): String {
-        val sanitized = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+        val sanitized = name.replace(UNSAFE_CHARS_REGEX, "_").trim()
         return if (sanitized.isEmpty()) "Tanpa_Judul" else sanitized
     }
 
-    fun syncNotesToDocuments(notes: List<Note>, folders: List<String>) {
-        try {
+    suspend fun syncNotesToDocuments(notes: List<Note>, folders: List<String>) {
+        withContext(Dispatchers.IO) {
+            try {
             val primaryDir = getPrimaryNotesDir()
             val validFolderNames = (folders + notes.map { it.folderName }).distinct()
 
@@ -76,7 +79,7 @@ class DocumentStorageSync(private val context: Context) {
                 val safeTitle = sanitizeFileName(note.title)
                 val noteFile = File(folderDir, "$safeTitle.txt")
 
-                val dateStr = note.dateCreated.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID")))
+                val dateStr = note.dateCreated.format(NOTE_DATE_FORMATTER)
                 val fileContent = buildString {
                     appendLine("========================================")
                     appendLine("JUDUL  : ${note.title}")
@@ -118,8 +121,9 @@ class DocumentStorageSync(private val context: Context) {
                     null
                 )
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -210,5 +214,10 @@ class DocumentStorageSync(private val context: Context) {
             e.printStackTrace()
         }
         return if (foldersList.isEmpty()) listOf("Umum", "Pekerjaan", "Pribadi") else foldersList.distinct()
+    }
+
+    companion object {
+        private val UNSAFE_CHARS_REGEX = Regex("[\\\\/:*?\"<>|]")
+        private val NOTE_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID"))
     }
 }

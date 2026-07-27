@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.*
+import androidx.compose.material3.Card
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,13 +61,28 @@ fun ProfileScreen(
     val displayName = if (userName.trim().isNotEmpty()) userName.trim() else "User"
     val initialLetter = displayName.take(1).uppercase()
 
-    val totalTasks = tasks.size
-    val completedTasks = tasks.count { it.isCompleted }
-    val completionRate = if (totalTasks > 0) (completedTasks * 100 / totalTasks) else 0
-    val totalNotes = notes.size
+    val (totalTasks, completedTasks, completionRate, totalNotes) = remember(tasks, notes) {
+        val total = tasks.size
+        val completed = tasks.count { it.isCompleted }
+        val rate = if (total > 0) (completed * 100 / total) else 0
+        val noteCount = notes.size
+        object {
+            operator fun component1() = total
+            operator fun component2() = completed
+            operator fun component3() = rate
+            operator fun component4() = noteCount
+        }
+    }
 
     val today = remember { LocalDate.now() }
     val currentDayOfWeek = today.dayOfWeek.value // 1 (Mon) to 7 (Sun)
+
+    val lineLight25 = remember(line) { line.copy(alpha = 0.25f) }
+    val lineLight20 = remember(line) { line.copy(alpha = 0.2f) }
+    val softBrown12 = remember { SoftBrown.copy(alpha = 0.12f) }
+    val softBrown15 = remember { SoftBrown.copy(alpha = 0.15f) }
+    val lineLight35 = remember(line) { line.copy(alpha = 0.35f) }
+    val bannerGradient = remember(bannerBg) { Brush.verticalGradient(colors = listOf(bannerBg, SoftBrown)) }
 
     Column(
         modifier = Modifier
@@ -106,11 +122,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .height(175.dp)
                         .clip(headerCurveShape)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(bannerBg, SoftBrown)
-                            )
-                        )
+                        .background(brush = bannerGradient)
                 ) {
                     // Decorative Translucent Circles
                     Box(
@@ -207,11 +219,11 @@ fun ProfileScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
             ) {
-                ElevatedCard(
+                Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                    colors = CardDefaults.cardColors(containerColor = surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -246,7 +258,7 @@ fun ProfileScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     color = SoftBrown,
                                     strokeWidth = 7.dp,
-                                    trackColor = line.copy(alpha = 0.25f)
+                                    trackColor = lineLight25
                                 )
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
@@ -277,7 +289,7 @@ fun ProfileScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .background(SoftBrown.copy(alpha = 0.12f), CircleShape),
+                                            .background(softBrown12, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -309,7 +321,7 @@ fun ProfileScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .background(SoftBrown.copy(alpha = 0.12f), CircleShape),
+                                            .background(softBrown12, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -339,7 +351,7 @@ fun ProfileScreen(
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
-                        HorizontalDivider(color = line.copy(alpha = 0.2f), thickness = 1.dp)
+                        HorizontalDivider(color = lineLight20, thickness = 1.dp)
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // WEEKDAY ACTIVITY TRACKER ROW (S S R K J S M)
@@ -367,7 +379,7 @@ fun ProfileScreen(
                                         modifier = Modifier
                                             .size(if (isTodayIndex) 8.dp else 5.dp)
                                             .background(
-                                                color = if (isTodayIndex) SoftBrown else line.copy(alpha = 0.35f),
+                                                color = if (isTodayIndex) SoftBrown else lineLight35,
                                                 shape = CircleShape
                                             )
                                     )
@@ -386,13 +398,13 @@ fun ProfileScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
             ) {
-                ElevatedCard(
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpenFocusMode() },
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                    colors = CardDefaults.cardColors(containerColor = surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -408,7 +420,7 @@ fun ProfileScreen(
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                    .background(softBrown15, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -443,7 +455,7 @@ fun ProfileScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(SoftBrown.copy(alpha = 0.12f), CircleShape),
+                                .background(softBrown12, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

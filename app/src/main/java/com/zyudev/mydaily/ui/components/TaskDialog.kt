@@ -24,6 +24,7 @@ import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.ui.theme.SoftBrown
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun TaskDialog(
@@ -42,9 +43,20 @@ fun TaskDialog(
 
     var selectedHour by remember { mutableIntStateOf(9) }
     var selectedMinute by remember { mutableIntStateOf(0) }
+    
+    var taskDate by remember { mutableStateOf(initialTask?.date ?: selectedDate) }
 
     var showHourPopup by remember { mutableStateOf(false) }
     var showMinutePopup by remember { mutableStateOf(false) }
+    var showCalendarPopup by remember { mutableStateOf(false) }
+    
+    val dateFormatter = remember(strings.locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", strings.locale) }
+
+    val hourItems = remember { (0..23).toList() }
+    val minuteItems = remember { (0..59).toList() }
+    val formatVal: (Int) -> String = remember { { if (it < 10) "0$it" else "$it" } }
+    val softBrownDisabled = remember { SoftBrown.copy(alpha = 0.4f) }
+    val whiteDisabled = remember { Color.White.copy(alpha = 0.6f) }
 
     LaunchedEffect(initialTask) {
         initialTask?.time?.let { timeStr ->
@@ -97,6 +109,27 @@ fun TaskDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Input Tanggal Kegiatan
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCalendarPopup = true }
+                ) {
+                    OutlinedTextField(
+                        value = taskDate.format(dateFormatter),
+                        onValueChange = {},
+                        label = { Text(strings.taskDateLabel) },
+                        readOnly = true,
+                        enabled = false,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = textPrimary,
+                            disabledBorderColor = line,
+                            disabledLabelColor = textSecondary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 // --- DUAL-BOX TIME PICKER (KIRI: JAM, KANAN: MENIT) ---
                 Column(
@@ -198,16 +231,16 @@ fun TaskDialog(
             Button(
                 onClick = {
                     if (isTitleValid) {
-                        val taskToSave = initialTask?.copy(title = title.trim(), time = formattedTime) 
-                            ?: Task(date = selectedDate, time = formattedTime, title = title.trim())
+                        val taskToSave = initialTask?.copy(title = title.trim(), time = formattedTime, date = taskDate) 
+                            ?: Task(date = taskDate, time = formattedTime, title = title.trim())
                         onSave(taskToSave)
                     }
                 },
                 enabled = isTitleValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SoftBrown,
-                    disabledContainerColor = SoftBrown.copy(alpha = 0.4f),
-                    disabledContentColor = Color.White.copy(alpha = 0.6f)
+                    disabledContainerColor = softBrownDisabled,
+                    disabledContentColor = whiteDisabled
                 )
             ) {
                 Text(strings.save, color = Color.White)
@@ -224,9 +257,9 @@ fun TaskDialog(
     if (showHourPopup) {
         ScrollablePickerModalDialog(
             title = strings.selectHourLabel,
-            items = (0..23).toList(),
+            items = hourItems,
             selectedVal = selectedHour,
-            formatVal = { if (it < 10) "0$it" else "$it" },
+            formatVal = formatVal,
             strings = strings,
             surface = surface,
             textPrimary = textPrimary,
@@ -244,18 +277,35 @@ fun TaskDialog(
     if (showMinutePopup) {
         ScrollablePickerModalDialog(
             title = strings.selectMinuteLabel,
-            items = (0..59).toList(),
+            items = minuteItems,
             selectedVal = selectedMinute,
-            formatVal = { if (it < 10) "0$it" else "$it" },
+            formatVal = formatVal,
             strings = strings,
             surface = surface,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
             onDismiss = { showMinutePopup = false },
-            onConfirm = { min ->
-                selectedMinute = min
+            onConfirm = { minute ->
+                selectedMinute = minute
                 showMinutePopup = false
             }
+        )
+    }
+    
+    // --- POP-UP DIALOG KALENDER ---
+    if (showCalendarPopup) {
+        FullMonthCalendarDialog(
+            selectedDate = taskDate,
+            strings = strings,
+            bg = bg,
+            surface = surface,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            onDateSelected = { 
+                taskDate = it
+                showCalendarPopup = false
+            },
+            onDismiss = { showCalendarPopup = false }
         )
     }
 }
@@ -278,11 +328,27 @@ private fun ScrollablePickerModalDialog(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
 
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (!listState.isScrollInProgress) {
-            val snappedIndex = listState.firstVisibleItemIndex.coerceIn(0, items.lastIndex)
-            val snappedVal = items[snappedIndex]
-            tempVal = snappedVal
+    val currentIndex by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val center = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+            var closestIndex = 0
+            var minDiff = Int.MAX_VALUE
+            for (item in layoutInfo.visibleItemsInfo) {
+                val itemCenter = item.offset + item.size / 2
+                val diff = kotlin.math.abs(itemCenter - center)
+                if (diff < minDiff) {
+                    minDiff = diff
+                    closestIndex = item.index
+                }
+            }
+            closestIndex
+        }
+    }
+
+    LaunchedEffect(currentIndex) {
+        if (currentIndex in items.indices) {
+            tempVal = items[currentIndex]
         }
     }
 
@@ -310,7 +376,7 @@ private fun ScrollablePickerModalDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
-                        .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                        .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(10.dp)) // static composable, ok
                 )
 
                 // List Vertikal Wheel Picker dengan Auto Snap
@@ -338,7 +404,7 @@ private fun ScrollablePickerModalDialog(
                                 fontSize = if (isSelected) 22.sp else 16.sp,
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) SoftBrown else textSecondary.copy(alpha = 0.6f)
+                                color = if (isSelected) SoftBrown else textSecondary
                             )
                         }
                     }

@@ -14,6 +14,8 @@ import com.zyudev.mydaily.model.Task
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class StorageManager(context: Context) {
     private val appContext = context.applicationContext
@@ -39,26 +41,28 @@ class StorageManager(context: Context) {
         appContext.getSharedPreferences("daily_schedule_prefs", Context.MODE_PRIVATE)
     }
 
-    init {
-        migrateLegacyDataIfNecessary()
-        try {
-            documentSync.cleanUpLegacyPublicDir()
-            val dbNotes = noteDao.getAllNotes()
-            if (dbNotes.isEmpty()) {
-                val docNotes = documentSync.readNotesFromDocuments()
-                if (docNotes.isNotEmpty()) {
-                    noteDao.insertNotes(docNotes.map { NoteEntity.fromNote(it) })
-                    saveNoteFolders(documentSync.readFoldersFromDocuments())
+    suspend fun initialize() {
+        withContext(Dispatchers.IO) {
+            migrateLegacyDataIfNecessary()
+            try {
+                documentSync.cleanUpLegacyPublicDir()
+                val dbNotes = noteDao.getAllNotes()
+                if (dbNotes.isEmpty()) {
+                    val docNotes = documentSync.readNotesFromDocuments()
+                    if (docNotes.isNotEmpty()) {
+                        noteDao.insertNotes(docNotes.map { NoteEntity.fromNote(it) })
+                        saveNoteFolders(documentSync.readFoldersFromDocuments())
+                    }
+                } else {
+                    documentSync.syncNotesToDocuments(dbNotes.map { it.toNote() }, loadNoteFolders())
                 }
-            } else {
-                documentSync.syncNotesToDocuments(dbNotes.map { it.toNote() }, loadNoteFolders())
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
-    private fun migrateLegacyDataIfNecessary() {
+    private suspend fun migrateLegacyDataIfNecessary() {
         val legacyTasksJson = prefs.getString("saved_tasks", null)
         if (!legacyTasksJson.isNullOrEmpty()) {
             try {
@@ -111,53 +115,48 @@ class StorageManager(context: Context) {
         }
     }
 
-    fun saveTasks(tasks: List<Task>) {
-        taskDao.deleteAllTasks()
-        if (tasks.isNotEmpty()) {
-            taskDao.insertTasks(tasks.map { TaskEntity.fromTask(it) })
-        }
-    }
-
-    fun loadTasks(): List<Task> {
-        return try {
-            taskDao.getAllTasks().map { it.toTask() }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
-        }
-    }
-
-    fun saveNotes(notes: List<Note>) {
-        try {
-            noteDao.deleteAllNotes()
-            if (notes.isNotEmpty()) {
-                noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
+    suspend fun saveTasks(tasks: List<Task>) {
+        withContext(Dispatchers.IO) {
+            taskDao.deleteAllTasks()
+            if (tasks.isNotEmpty()) {
+                taskDao.insertTasks(tasks.map { TaskEntity.fromTask(it) })
             }
-            documentSync.syncNotesToDocuments(notes, loadNoteFolders())
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
-    fun loadNotes(): List<Note> {
-        return try {
-            val dbNotes = noteDao.getAllNotes().map { it.toNote() }.toMutableList()
-            val docNotes = documentSync.readNotesFromDocuments()
+    suspend fun loadTasks(): List<Task> {
+        return withContext(Dispatchers.IO) {
+            try {
+                taskDao.getAllTasks().map { it.toTask() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                emptyList()
+            }
+        }
+    }
 
-            var hasNewNotesFromDocs = false
-            docNotes.forEach { docNote ->
-                val existsInDb = dbNotes.any { it.title.equals(docNote.title, ignoreCase = true) && it.folderName.equals(docNote.folderName, ignoreCase = true) }
-                if (!existsInDb) {
-                    dbNotes.add(docNote)
-                    noteDao.insertNote(NoteEntity.fromNote(docNote))
-                    hasNewNotesFromDocs = true
+    suspend fun saveNotes(notes: List<Note>) {
+        withContext(Dispatchers.IO) {
+            try {
+                noteDao.deleteAllNotes()
+                if (notes.isNotEmpty()) {
+                    noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
                 }
+                documentSync.syncNotesToDocuments(notes, loadNoteFolders())
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
+        }
+    }
 
-            dbNotes
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
+    suspend fun loadNotes(): List<Note> {
+        return withContext(Dispatchers.IO) {
+            try {
+                noteDao.getAllNotes().map { it.toNote() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                emptyList()
+            }
         }
     }
 
@@ -176,94 +175,98 @@ class StorageManager(context: Context) {
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
     fun loadUserName(): String = prefs.getString("user_name", "User") ?: "User"
 
-    fun saveFocusGoals(goals: List<FocusGoal>) {
-        try {
-            val jsonArray = JSONArray()
-            goals.forEach { goal ->
-                val obj = JSONObject().apply {
-                    put("id", goal.id)
-                    put("title", goal.title)
-                    put("time", goal.time)
-                    put("targetDays", goal.targetDays)
-                    put("completedDays", goal.completedDays)
-                    put("startDate", goal.startDate.toString())
-                    put("lastCompletedDate", goal.lastCompletedDate?.toString() ?: "")
-                    val completedDatesArr = JSONArray()
-                    goal.completedDates.forEach { completedDatesArr.put(it.toString()) }
-                    put("completedDates", completedDatesArr)
-                }
-                jsonArray.put(obj)
-            }
-            prefs.edit().putString("saved_focus_goals", jsonArray.toString()).apply()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun loadFocusGoals(): List<FocusGoal> {
-        val jsonStr = prefs.getString("saved_focus_goals", null) ?: return emptyList()
-        val list = mutableListOf<FocusGoal>()
-        try {
-            val jsonArray = JSONArray(jsonStr)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val lastDateStr = obj.optString("lastCompletedDate", "")
-                val completedDatesArr = obj.optJSONArray("completedDates")
-                val completedDatesList = mutableListOf<LocalDate>()
-                if (completedDatesArr != null) {
-                    for (j in 0 until completedDatesArr.length()) {
-                        try {
-                            completedDatesList.add(LocalDate.parse(completedDatesArr.getString(j)))
-                        } catch (_: Exception) {}
+    suspend fun saveFocusGoals(goals: List<FocusGoal>) {
+        withContext(Dispatchers.IO) {
+            try {
+                val jsonArray = JSONArray()
+                goals.forEach { goal ->
+                    val obj = JSONObject().apply {
+                        put("id", goal.id)
+                        put("title", goal.title)
+                        put("time", goal.time)
+                        put("targetDays", goal.targetDays)
+                        put("completedDays", goal.completedDays)
+                        put("startDate", goal.startDate.toString())
+                        put("lastCompletedDate", goal.lastCompletedDate?.toString() ?: "")
+                        val completedDatesArr = JSONArray()
+                        goal.completedDates.forEach { completedDatesArr.put(it.toString()) }
+                        put("completedDates", completedDatesArr)
                     }
+                    jsonArray.put(obj)
                 }
-
-                list.add(
-                    FocusGoal(
-                        id = obj.getString("id"),
-                        title = obj.getString("title"),
-                        time = obj.getString("time"),
-                        targetDays = obj.getInt("targetDays"),
-                        completedDays = obj.getInt("completedDays"),
-                        startDate = LocalDate.parse(obj.getString("startDate")),
-                        lastCompletedDate = if (lastDateStr.isNotEmpty()) LocalDate.parse(lastDateStr) else null,
-                        completedDates = completedDatesList
-                    )
-                )
+                prefs.edit().putString("saved_focus_goals", jsonArray.toString()).apply()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
-        return list
     }
 
-    fun saveNoteFolders(folders: List<String>) {
-        val jsonArray = JSONArray()
-        folders.forEach { jsonArray.put(it) }
-        prefs.edit().putString("saved_note_folders", jsonArray.toString()).apply()
-        documentSync.syncNotesToDocuments(loadNotes(), folders)
-    }
-
-    fun loadNoteFolders(): List<String> {
-        val list = mutableListOf<String>()
-        val jsonStr = prefs.getString("saved_note_folders", null)
-        if (!jsonStr.isNullOrEmpty()) {
+    suspend fun loadFocusGoals(): List<FocusGoal> {
+        return withContext(Dispatchers.IO) {
+            val jsonStr = prefs.getString("saved_focus_goals", null) ?: return@withContext emptyList()
+            val list = mutableListOf<FocusGoal>()
             try {
                 val jsonArray = JSONArray(jsonStr)
                 for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val lastDateStr = obj.optString("lastCompletedDate", "")
+                    val completedDatesArr = obj.optJSONArray("completedDates")
+                    val completedDatesList = mutableListOf<LocalDate>()
+                    if (completedDatesArr != null) {
+                        for (j in 0 until completedDatesArr.length()) {
+                            try {
+                                completedDatesList.add(LocalDate.parse(completedDatesArr.getString(j)))
+                            } catch (_: Exception) {}
+                        }
+                    }
+
+                    list.add(
+                        FocusGoal(
+                            id = obj.getString("id"),
+                            title = obj.getString("title"),
+                            time = obj.getString("time"),
+                            targetDays = obj.getInt("targetDays"),
+                            completedDays = obj.getInt("completedDays"),
+                            startDate = LocalDate.parse(obj.getString("startDate")),
+                            lastCompletedDate = if (lastDateStr.isNotEmpty()) LocalDate.parse(lastDateStr) else null,
+                            completedDates = completedDatesList
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            list
+        }
+    }
+
+    suspend fun saveNoteFolders(folders: List<String>) {
+        withContext(Dispatchers.IO) {
+            val jsonArray = JSONArray()
+            folders.forEach { jsonArray.put(it) }
+            prefs.edit().putString("saved_note_folders", jsonArray.toString()).apply()
+            documentSync.syncNotesToDocuments(loadNotes(), folders)
+        }
+    }
+
+    suspend fun loadNoteFolders(): List<String> {
+        return withContext(Dispatchers.IO) {
+            val list = mutableListOf<String>()
+            val jsonStr = prefs.getString("saved_note_folders", null)
+            if (!jsonStr.isNullOrEmpty()) {
+                try {
+                    val jsonArray = JSONArray(jsonStr)
+                    for (i in 0 until jsonArray.length()) {
                     list.add(jsonArray.getString(i))
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
-        val docFolders = documentSync.readFoldersFromDocuments()
-        docFolders.forEach { if (!list.contains(it)) list.add(it) }
-
         val defaultFolders = listOf("Umum", "Pekerjaan", "Pribadi")
         defaultFolders.forEach { if (!list.contains(it)) list.add(it) }
-
-        return list.distinct()
+        list.distinct()
+        }
     }
 }
 

@@ -45,11 +45,12 @@ import java.time.LocalDate
 fun FocusModeScreen(
     focusGoals: List<FocusGoal>,
     strings: AppStrings,
+    bg: Color,
     surface: Color,
     textPrimary: Color,
     textSecondary: Color,
     line: Color,
-    onAddGoal: (String, String, Int) -> Unit,
+    onAddGoal: (String, String, Int, LocalDate) -> Unit,
     onToggleGoalDone: (String) -> Unit,
     onDeleteGoal: (String) -> Unit,
     onBack: () -> Unit
@@ -59,6 +60,15 @@ fun FocusModeScreen(
     var selectedHistoryTab by remember { mutableStateOf("7") }
     var deletingGoalId by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now()
+
+    val lineLight40 = remember(line) { line.copy(alpha = 0.4f) }
+    val lineLight20 = remember(line) { line.copy(alpha = 0.2f) }
+    val softBrown10 = remember { SoftBrown.copy(alpha = 0.1f) }
+    val softBrown12 = remember { SoftBrown.copy(alpha = 0.12f) }
+    val softBrown15 = remember { SoftBrown.copy(alpha = 0.15f) }
+    val textSecondary40 = remember(textSecondary) { textSecondary.copy(alpha = 0.4f) }
+    val redLight = remember { Color.Red.copy(alpha = 0.7f) }
+    val redDark = remember { Color.Red.copy(alpha = 0.85f) }
 
     val completedGoals = remember(focusGoals) {
         focusGoals.filter { it.completedDays >= it.targetDays }
@@ -74,11 +84,11 @@ fun FocusModeScreen(
         targetState = isHistoryFrameOpen,
         transitionSpec = {
             if (targetState) {
-                (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(300)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(300)))
+                (slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(200)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(200)))
             } else {
-                (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> -fullWidth }) + fadeIn(animationSpec = tween(300)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> fullWidth }) + fadeOut(animationSpec = tween(300)))
+                (slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> -fullWidth }) + fadeIn(animationSpec = tween(200)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> fullWidth }) + fadeOut(animationSpec = tween(200)))
             }
         },
         label = "FocusHistoryFrameTransition"
@@ -160,7 +170,7 @@ fun FocusModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(line.copy(alpha = 0.4f))
+                        .background(lineLight40)
                 )
 
                 // CONTENT FRAME HISTORI
@@ -180,7 +190,7 @@ fun FocusModeScreen(
                                 Box(
                                     modifier = Modifier
                                         .background(
-                                            color = if (isSelected) SoftBrown else SoftBrown.copy(alpha = 0.1f),
+                                            color = if (isSelected) SoftBrown else softBrown10,
                                             shape = RoundedCornerShape(12.dp)
                                         )
                                         .clickable { selectedHistoryTab = key }
@@ -200,11 +210,11 @@ fun FocusModeScreen(
 
                     // KARTU SUMMARY GELAR TERPILIH
                     item {
-                        ElevatedCard(
+                        Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.elevatedCardColors(containerColor = SoftBrown.copy(alpha = 0.12f)),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
+                            colors = CardDefaults.cardColors(containerColor = softBrown12),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -277,7 +287,7 @@ fun FocusModeScreen(
                                     Icon(
                                         imageVector = Icons.Filled.WorkspacePremium,
                                         contentDescription = null,
-                                        tint = textSecondary.copy(alpha = 0.4f),
+                                        tint = textSecondary40,
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
@@ -298,11 +308,11 @@ fun FocusModeScreen(
                         }
                     } else {
                         items(filteredCompletedGoals) { goal ->
-                            ElevatedCard(
+                            Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.5.dp)
+                                colors = CardDefaults.cardColors(containerColor = surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -329,7 +339,7 @@ fun FocusModeScreen(
 
                                     Box(
                                         modifier = Modifier
-                                            .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+                                            .background(softBrown15, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,7 +411,7 @@ fun FocusModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(line.copy(alpha = 0.4f))
+                        .background(lineLight40)
                 )
 
                 // CONTENT AREA
@@ -413,13 +423,13 @@ fun FocusModeScreen(
                     ) {
                         // KARTU HISTORI TANTANGAN SELESAI
                         item {
-                            ElevatedCard(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { isHistoryFrameOpen = true },
                                 shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.elevatedCardColors(containerColor = SoftBrown.copy(alpha = 0.12f)),
-                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
+                                colors = CardDefaults.cardColors(containerColor = softBrown12),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -506,11 +516,11 @@ fun FocusModeScreen(
                                 val isDoneToday = goal.isCompletedForDate(today)
                                 val progressFraction = if (goal.targetDays > 0) (goal.completedDays.toFloat() / goal.targetDays.toFloat()).coerceIn(0f, 1f) else 0f
 
-                                ElevatedCard(
+                                Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                                    colors = CardDefaults.cardColors(containerColor = surface),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                                 ) {
                                     Column(modifier = Modifier.padding(20.dp)) {
                                         Row(
@@ -548,7 +558,7 @@ fun FocusModeScreen(
                                                 Icon(
                                                     imageVector = Icons.Outlined.Delete,
                                                     contentDescription = "Delete Goal",
-                                                    tint = Color.Red.copy(alpha = 0.7f)
+                                                    tint = redLight
                                                 )
                                             }
                                         }
@@ -595,7 +605,7 @@ fun FocusModeScreen(
                                                 .height(10.dp)
                                                 .clip(CircleShape),
                                             color = SoftBrown,
-                                            trackColor = SoftBrown.copy(alpha = 0.15f)
+                                            trackColor = softBrown15
                                         )
 
                                         Spacer(modifier = Modifier.height(16.dp))
@@ -605,7 +615,7 @@ fun FocusModeScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(
-                                                    color = if (isDoneToday) SoftBrown.copy(alpha = 0.15f) else line.copy(alpha = 0.2f),
+                                                    color = if (isDoneToday) softBrown15 else lineLight20,
                                                     shape = RoundedCornerShape(12.dp)
                                                 )
                                                 .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -665,11 +675,12 @@ fun FocusModeScreen(
     if (showAddDialog) {
         AddFocusGoalDialog(
             strings = strings,
+            bg = bg,
             surface = surface,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            onSave = { title, time, days ->
-                onAddGoal(title, time, days)
+            onSave = { title, time, days, startDate ->
+                onAddGoal(title, time, days, startDate)
                 showAddDialog = false
             },
             onDismiss = { showAddDialog = false }
@@ -703,7 +714,7 @@ fun FocusModeScreen(
                         deletingGoalId?.let { onDeleteGoal(it) }
                         deletingGoalId = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.85f))
+                    colors = ButtonDefaults.buttonColors(containerColor = redDark)
                 ) {
                     Text(strings.deletePermanentBtn, color = Color.White)
                 }

@@ -571,7 +571,7 @@ fun SettingsScreen(
                         color = textPrimary
                     )
                     Text(
-                        text = "Versi Beta 1.3",
+                        text = "Beta v1.4",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.SansSerif,
                         color = textSecondary,

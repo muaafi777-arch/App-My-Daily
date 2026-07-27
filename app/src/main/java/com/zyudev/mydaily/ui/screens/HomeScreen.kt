@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.*
+import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,8 +52,23 @@ fun HomeScreen(
 ) {
     val today = remember { LocalDate.now() }
     val todayTasks = remember(tasks, today) { tasks.filter { it.date == today } }
-    val completedCount = todayTasks.count { it.isCompleted }
-    val activeCount = (todayTasks.size - completedCount).coerceAtLeast(0)
+    
+    val (completedCount, activeCount) = remember(todayTasks) {
+        val completed = todayTasks.count { it.isCompleted }
+        val active = (todayTasks.size - completed).coerceAtLeast(0)
+        Pair(completed, active)
+    }
+
+    val dateFormatter = remember(strings.locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", strings.locale) }
+    val monthFormatter = remember(strings.locale) { DateTimeFormatter.ofPattern("MMM yyyy", strings.locale) }
+
+    val lineLight = remember(line) { line.copy(alpha = 0.25f) }
+    val textSecondaryHalf = remember(textSecondary) { textSecondary.copy(alpha = 0.5f) }
+    val softBrownLight = remember { SoftBrown.copy(alpha = 0.15f) }
+    val whiteOverlay20 = remember { Color.White.copy(alpha = 0.2f) }
+    val whiteOverlay15 = remember { Color.White.copy(alpha = 0.15f) }
+    val whiteOverlay85 = remember { Color.White.copy(alpha = 0.85f) }
+    val bannerGradient = remember(bannerBg) { Brush.verticalGradient(colors = listOf(bannerBg, SoftBrown)) }
 
     val displayName = if (userName.trim().isNotEmpty()) userName.trim() else "User"
 
@@ -73,7 +89,7 @@ fun HomeScreen(
                     onClick = onOpenSidebar,
                     modifier = Modifier
                         .size(44.dp)
-                        .background(line.copy(alpha = 0.25f), CircleShape)
+                        .background(lineLight, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Menu,
@@ -98,7 +114,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", strings.locale)),
+                        text = today.format(dateFormatter),
                         fontSize = 12.sp,
                         fontFamily = FontFamily.SansSerif,
                         color = textSecondary
@@ -113,11 +129,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(bannerBg, SoftBrown)
-                        )
-                    )
+                    .background(brush = bannerGradient)
                     .padding(24.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -138,11 +150,11 @@ fun HomeScreen(
                         // Month Year Badge Pill
                         Box(
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                .background(whiteOverlay20, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = today.format(DateTimeFormatter.ofPattern("MMM yyyy", strings.locale)),
+                                text = today.format(monthFormatter),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.White
@@ -161,7 +173,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .background(whiteOverlay15, RoundedCornerShape(16.dp))
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -178,7 +190,7 @@ fun HomeScreen(
                                     text = "Aktif",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = whiteOverlay85
                                 )
                             }
                         }
@@ -187,7 +199,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .background(whiteOverlay15, RoundedCornerShape(16.dp))
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -204,7 +216,7 @@ fun HomeScreen(
                                     text = strings.completed,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = whiteOverlay85
                                 )
                             }
                         }
@@ -213,7 +225,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .background(whiteOverlay15, RoundedCornerShape(16.dp))
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -230,7 +242,7 @@ fun HomeScreen(
                                     text = "Total",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = whiteOverlay85
                                 )
                             }
                         }
@@ -291,15 +303,15 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(todayTasks, key = { "${it.id}_${it.isCompleted}" }) { task ->
-                ElevatedCard(
+            items(todayTasks, key = { it.id }) { task ->
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
                         .clickable { onToggleTask(task.id) },
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                    colors = CardDefaults.cardColors(containerColor = surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -316,7 +328,7 @@ fun HomeScreen(
                                 text = task.time,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (task.isCompleted) textSecondary.copy(alpha = 0.5f) else textPrimary
+                                color = if (task.isCompleted) textSecondaryHalf else textPrimary
                             )
                         }
 
@@ -336,14 +348,14 @@ fun HomeScreen(
                                 text = task.title,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (task.isCompleted) textSecondary.copy(alpha = 0.5f) else textPrimary,
+                                color = if (task.isCompleted) textSecondaryHalf else textPrimary,
                                 textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                             )
                             if (task.isFocusTask) {
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Box(
                                     modifier = Modifier
-                                        .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                                        .background(softBrownLight, RoundedCornerShape(6.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +393,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(22.dp)
-                                        .border(2.dp, textSecondary.copy(alpha = 0.5f), CircleShape)
+                                        .border(2.dp, textSecondaryHalf, CircleShape)
                                 )
                             }
                         }

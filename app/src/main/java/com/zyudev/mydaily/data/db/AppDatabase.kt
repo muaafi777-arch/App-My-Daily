@@ -24,7 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
                     "app_my_daily_database"
                 )
                     .fallbackToDestructiveMigration()
-                    .allowMainThreadQueries()
                     .build()
                 INSTANCE = instance
                 instance

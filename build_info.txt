@@ -1,0 +1,49 @@
+﻿Initialized native services in: C:\Users\Zythetic\.gradle\native
+Initialized jansi services in: C:\Users\Zythetic\.gradle\native
+Received JVM installation metadata from 'C:\Program Files\Java\jdk-25.0.2': {JAVA_HOME=C:\Program Files\Java\jdk-25.0.2, JAVA_VERSION=25.0.2, JAVA_VENDOR=Oracle Corporation, RUNTIME_NAME=Java(TM) SE Runtime Environment, RUNTIME_VERSION=25.0.2+10-LTS-69, VM_NAME=Java HotSpot(TM) 64-Bit Server VM, VM_VERSION=25.0.2+10-LTS-69, VM_VENDOR=Oracle Corporation, OS_ARCH=amd64}
+Found daemon DaemonInfo{pid=6592, address=[5fd24d54-0bca-4cae-a7e8-e9a3022836c5 port:49882, addresses:[/127.0.0.1]], state=Idle, lastBusy=1785151760111, context=DefaultDaemonContext[uid=192ae14a-9737-4462-9d73-46a3566b83ca,javaHome=D:\App Desktop\Android\Android studio\jbr,daemonRegistryDir=C:\Users\Zythetic\.gradle\daemon,pid=6592,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,daemonOpts=--add-opens=java.base/java.util=ALL-UNNAMED,--add-opens=java.base/java.lang=ALL-UNNAMED,--add-opens=java.base/java.lang.invoke=ALL-UNNAMED,--add-opens=java.prefs/java.util.prefs=ALL-UNNAMED,--add-opens=java.base/java.nio.charset=ALL-UNNAMED,--add-opens=java.base/java.net=ALL-UNNAMED,--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED,-Xmx2048m,-Dfile.encoding=UTF-8,-Djava.io.tmpdir=d:/Coding/Antigravity-Projek/AppMobile/build/tmp,-Duser.country=ID,-Duser.language=en,-Duser.variant]} however its context does not match the desired criteria.
+Java home is different.
+Wanted: DefaultDaemonContext[uid=null,javaHome=C:\Program Files\Java\jdk-25.0.2,daemonRegistryDir=C:\Users\Zythetic\.gradle\daemon,pid=8044,idleTimeout=null,priority=NORMAL,applyInstrumentationAgent=true,daemonOpts=--add-opens=java.base/java.util=ALL-UNNAMED,--add-opens=java.base/java.lang=ALL-UNNAMED,--add-opens=java.base/java.lang.invoke=ALL-UNNAMED,--add-opens=java.prefs/java.util.prefs=ALL-UNNAMED,--add-opens=java.base/java.nio.charset=ALL-UNNAMED,--add-opens=java.base/java.net=ALL-UNNAMED,--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED,-Xmx2048m,-Dfile.encoding=UTF-8,-Djava.io.tmpdir=d:/Coding/Antigravity-Projek/AppMobile/build/tmp,-Duser.country=ID,-Duser.language=en,-Duser.variant]
+Actual: DefaultDaemonContext[uid=192ae14a-9737-4462-9d73-46a3566b83ca,javaHome=D:\App Desktop\Android\Android studio\jbr,daemonRegistryDir=C:\Users\Zythetic\.gradle\daemon,pid=6592,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,daemonOpts=--add-opens=java.base/java.util=ALL-UNNAMED,--add-opens=java.base/java.lang=ALL-UNNAMED,--add-opens=java.base/java.lang.invoke=ALL-UNNAMED,--add-opens=java.prefs/java.util.prefs=ALL-UNNAMED,--add-opens=java.base/java.nio.charset=ALL-UNNAMED,--add-opens=java.base/java.net=ALL-UNNAMED,--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED,-Xmx2048m,-Dfile.encoding=UTF-8,-Djava.io.tmpdir=d:/Coding/Antigravity-Projek/AppMobile/build/tmp,-Duser.country=ID,-Duser.language=en,-Duser.variant]
+
+  Looking for a different daemon...
+Removing daemon from the registry due to communication failure. Daemon information: DaemonInfo{pid=16588, address=[f225290d-378f-407a-80e2-95fa95531103 port:55199, addresses:[/127.0.0.1]], state=Idle, lastBusy=1785152434587, context=DefaultDaemonContext[uid=8c1cc480-537a-4ea7-816f-05432ba5847f,javaHome=C:\Program Files\Java\jdk-25.0.2,daemonRegistryDir=C:\Users\Zythetic\.gradle\daemon,pid=16588,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,daemonOpts=--add-opens=java.base/java.util=ALL-UNNAMED,--add-opens=java.base/java.lang=ALL-UNNAMED,--add-opens=java.base/java.lang.invoke=ALL-UNNAMED,--add-opens=java.prefs/java.util.prefs=ALL-UNNAMED,--add-opens=java.base/java.nio.charset=ALL-UNNAMED,--add-opens=java.base/java.net=ALL-UNNAMED,--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED,-Xmx2048m,-Dfile.encoding=UTF-8,-Djava.io.tmpdir=d:/Coding/Antigravity-Projek/AppMobile/build/tmp,-Duser.country=ID,-Duser.language=en,-Duser.variant]}
+Removing 0 daemon stop events from registry
+Previous Daemon (5036) stopped at Mon Jul 27 18:40:03 WIB 2026 by user or operating system
+Previous Daemon (4880) stopped at Mon Jul 27 18:40:17 WIB 2026 by user or operating system
+Previous Daemon (4352) stopped at Mon Jul 27 18:40:32 WIB 2026 by user or operating system
+Previous Daemon (16588) stopped at Mon Jul 27 18:41:13 WIB 2026 by user or operating system
+Starting a Gradle Daemon, 2 incompatible and 4 stopped Daemons could not be reused, use --status for details
+Starting process 'Gradle build daemon'. Working directory: C:\Users\Zythetic\.gradle\daemon\8.7 Command: C:\Program Files\Java\jdk-25.0.2\bin\java.exe --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED -Xmx2048m -Dfile.encoding=UTF-8 -Djava.io.tmpdir=d:/Coding/Antigravity-Projek/AppMobile/build/tmp -Duser.country=ID -Duser.language=en -Duser.variant -cp C:\Users\Zythetic\.gradle\wrapper\dists\gradle-8.7-bin\bhs2wmbdwecv87pi65oeuq5iu\gradle-8.7\lib\gradle-launcher-8.7.jar -javaagent:C:\Users\Zythetic\.gradle\wrapper\dists\gradle-8.7-bin\bhs2wmbdwecv87pi65oeuq5iu\gradle-8.7\lib\agents\gradle-instrumentation-agent-8.7.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.7
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 1.88 secs.
+The client will now receive all logging from the daemon (pid: 15464). The daemon log file: C:\Users\Zythetic\.gradle\daemon\8.7\daemon-15464.out.log
+Starting build in new daemon [memory: 2 GiB]
+Using 16 worker leases.
+Received JVM installation metadata from 'C:\Program Files\Java\jdk-25.0.2': {JAVA_HOME=C:\Program Files\Java\jdk-25.0.2, JAVA_VERSION=25.0.2, JAVA_VENDOR=Oracle Corporation, RUNTIME_NAME=Java(TM) SE Runtime Environment, RUNTIME_VERSION=25.0.2+10-LTS-69, VM_NAME=Java HotSpot(TM) 64-Bit Server VM, VM_VERSION=25.0.2+10-LTS-69, VM_VENDOR=Oracle Corporation, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [D:\Coding\Antigravity-Projek\AppMobile] as hierarchies to watch
+File system watching is active
+Starting Build
+Caching disabled for Kotlin DSL script compilation (Settings/TopLevel/stage1) because:
+  Build cache is disabled
+.\gradlew.bat : 
+At line:1 char:93
++ ... oxy($env:HTTP_PROXY); .\gradlew.bat assembleDebug --info 2>&1 | Out-F ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+25.0.2
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 6s
+Watched directory hierarchies: []

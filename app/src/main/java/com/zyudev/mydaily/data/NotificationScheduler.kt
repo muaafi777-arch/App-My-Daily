@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import com.zyudev.mydaily.model.Task
+import com.zyudev.mydaily.model.FocusGoal
 import com.zyudev.mydaily.receiver.NotificationReceiver
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -89,5 +90,39 @@ fun cancelTaskNotification(context: Context, taskId: String) {
     )
     pendingIntent?.let {
         alarmManager.cancel(it)
+    }
+}
+
+fun scheduleFocusGoalNotifications(context: Context, goal: FocusGoal, strings: AppStrings, showToast: Boolean = true) {
+    var scheduledCount = 0
+    val endDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
+    var curr = goal.startDate
+    while (!curr.isAfter(endDate)) {
+        if (!goal.isCompletedForDate(curr)) {
+            val virtualTask = Task(
+                id = "focus_${goal.id}_$curr",
+                date = curr,
+                time = goal.time,
+                title = goal.title,
+                isCompleted = false,
+                isFocusTask = true,
+                focusGoalId = goal.id
+            )
+            scheduleTaskNotification(context, virtualTask, strings, showToast = false)
+            scheduledCount++
+        }
+        curr = curr.plusDays(1)
+    }
+    if (showToast && scheduledCount > 0) {
+        Toast.makeText(context, "${strings.notifScheduledToast} ${goal.time}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+fun cancelFocusGoalNotifications(context: Context, goal: FocusGoal) {
+    val endDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
+    var curr = goal.startDate
+    while (!curr.isAfter(endDate)) {
+        cancelTaskNotification(context, "focus_${goal.id}_$curr")
+        curr = curr.plusDays(1)
     }
 }

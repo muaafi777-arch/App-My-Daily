@@ -51,6 +51,13 @@ fun SidebarDrawer(
 
     var isVisible by remember { mutableStateOf(false) }
 
+    val lineLight25 = remember(line) { line.copy(alpha = 0.25f) }
+    val lineLight20 = remember(line) { line.copy(alpha = 0.2f) }
+    val lineLight10 = remember(line) { line.copy(alpha = 0.1f) }
+    val textSecondary60 = remember(textSecondary) { textSecondary.copy(alpha = 0.6f) }
+    val softBrown15 = remember { SoftBrown.copy(alpha = 0.15f) }
+    val backdropColor = remember { Color.Black.copy(alpha = 0.55f) }
+
     LaunchedEffect(Unit) {
         isVisible = true
     }
@@ -65,7 +72,7 @@ fun SidebarDrawer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(backdropColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -87,7 +94,7 @@ fun SidebarDrawer(
                     .width(280.dp),
                 color = surface,
                 shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
-                shadowElevation = 16.dp
+                shadowElevation = 4.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -135,7 +142,7 @@ fun SidebarDrawer(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .size(34.dp)
-                                .background(line.copy(alpha = 0.25f), CircleShape)
+                                .background(lineLight25, CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -147,7 +154,7 @@ fun SidebarDrawer(
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
-                    HorizontalDivider(color = line.copy(alpha = 0.25f), thickness = 1.dp)
+                    HorizontalDivider(color = lineLight25, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // --- MENU ITEMS LIST (CLEAN CRISP SANS-SERIF TYPOGRAPHY WITHOUT LONG DESCRIPTIONS) ---
@@ -216,12 +223,12 @@ fun SidebarDrawer(
                         )
                     }
 
-                    HorizontalDivider(color = line.copy(alpha = 0.2f), thickness = 1.dp)
+                    HorizontalDivider(color = lineLight20, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "MyDaily v1.0 • Modern Productivity",
+                        text = "Beta v1.4",
                         fontSize = 11.sp,
-                        color = textSecondary.copy(alpha = 0.6f),
+                        color = textSecondary60,
                         fontFamily = FontFamily.SansSerif
                     )
                 }
@@ -239,13 +246,16 @@ private fun SidebarMenuItem(
     line: Color,
     onClick: () -> Unit
 ) {
-    ElevatedCard(
+    val lineLight10 = remember(line) { line.copy(alpha = 0.1f) }
+    val softBrown15 = remember { SoftBrown.copy(alpha = 0.15f) }
+
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = line.copy(alpha = 0.1f)),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
+        colors = CardDefaults.cardColors(containerColor = lineLight10),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -256,7 +266,7 @@ private fun SidebarMenuItem(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                    .background(color = softBrown15, shape = CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (iconVector != null) {

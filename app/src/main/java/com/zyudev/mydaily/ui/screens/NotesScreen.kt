@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.*
+import androidx.compose.material3.Card
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,8 @@ fun NotesScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showAddFolderDialog by remember { mutableStateOf(false) }
     var newFolderNameInput by remember { mutableStateOf("") }
+    
+    val noteCountMap = remember(notes) { notes.groupingBy { it.folderName }.eachCount() }
 
     val filteredNotes = remember(notes, selectedMainTab, activeFolder, searchQuery) {
         notes.filter { note ->
@@ -76,6 +79,17 @@ fun NotesScreen(
     var showSelectFolderDialog by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
+
+    val textSecondaryHalf = remember(textSecondary) { textSecondary.copy(alpha = 0.5f) }
+    val textSecondary30 = remember(textSecondary) { textSecondary.copy(alpha = 0.3f) }
+    val textSecondary60 = remember(textSecondary) { textSecondary.copy(alpha = 0.6f) }
+    val lineLight40 = remember(line) { line.copy(alpha = 0.4f) }
+    val lineLight15 = remember(line) { line.copy(alpha = 0.15f) }
+    val lineLight10 = remember(line) { line.copy(alpha = 0.1f) }
+    val softBrown15 = remember { SoftBrown.copy(alpha = 0.15f) }
+    val softBrown12 = remember { SoftBrown.copy(alpha = 0.12f) }
+    val softBrown08 = remember { SoftBrown.copy(alpha = 0.08f) }
+    val softBrown40 = remember { SoftBrown.copy(alpha = 0.4f) }
 
     Scaffold(
         containerColor = bg,
@@ -97,7 +111,7 @@ fun NotesScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
+                            contentDescription = strings.backContentDesc,
                             tint = textPrimary
                         )
                     }
@@ -124,7 +138,7 @@ fun NotesScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari catatan...", fontSize = 13.sp, color = textSecondary.copy(alpha = 0.5f)) },
+                    placeholder = { Text(strings.searchNotesPlaceholder, fontSize = 13.sp, color = textSecondaryHalf) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = textSecondary, modifier = Modifier.size(20.dp)) },
                     trailingIcon = if (searchQuery.isNotEmpty()) {
                         {
@@ -134,7 +148,7 @@ fun NotesScreen(
                             }) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear Search",
+                                    contentDescription = strings.clearSearchDesc,
                                     tint = textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -156,7 +170,7 @@ fun NotesScreen(
                         focusedTextColor = textPrimary,
                         unfocusedTextColor = textPrimary,
                         focusedBorderColor = SoftBrown,
-                        unfocusedBorderColor = line.copy(alpha = 0.4f)
+                        unfocusedBorderColor = lineLight40
                     )
                 )
 
@@ -176,7 +190,7 @@ fun NotesScreen(
                             activeFolder = null
                         },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (selectedMainTab == "Semua") SoftBrown else line.copy(alpha = 0.15f),
+                        color = if (selectedMainTab == "Semua") SoftBrown else lineLight15,
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
@@ -184,7 +198,7 @@ fun NotesScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Semua Catatan",
+                                text = strings.tabAllNotes,
                                 fontSize = 13.sp,
                                 fontWeight = if (selectedMainTab == "Semua") FontWeight.Bold else FontWeight.Medium,
                                 color = if (selectedMainTab == "Semua") Color.White else textPrimary
@@ -199,7 +213,7 @@ fun NotesScreen(
                             activeFolder = null
                         },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (selectedMainTab == "Folder") SoftBrown else line.copy(alpha = 0.15f),
+                        color = if (selectedMainTab == "Folder") SoftBrown else lineLight15,
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
@@ -207,7 +221,7 @@ fun NotesScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Folder (${folders.size})",
+                                text = "${strings.tabFolders} (${folders.size})",
                                 fontSize = 13.sp,
                                 fontWeight = if (selectedMainTab == "Folder") FontWeight.Bold else FontWeight.Medium,
                                 color = if (selectedMainTab == "Folder") Color.White else textPrimary
@@ -224,7 +238,7 @@ fun NotesScreen(
                 contentColor = Color.White,
                 shape = CircleShape
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Tambah Catatan")
+                Icon(imageVector = Icons.Default.Add, contentDescription = strings.addNoteDesc)
             }
         }
     ) { innerPadding ->
@@ -245,15 +259,15 @@ fun NotesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(folders) { folderName ->
-                        val noteCountInFolder = notes.count { it.folderName == folderName }
-                        ElevatedCard(
+                    items(folders, key = { it }) { folderName ->
+                        val noteCountInFolder = noteCountMap[folderName] ?: 0
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { activeFolder = folderName },
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                            colors = CardDefaults.cardColors(containerColor = surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(18.dp)
@@ -261,7 +275,7 @@ fun NotesScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                        .background(softBrown15, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -287,7 +301,7 @@ fun NotesScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
 
                                 Text(
-                                    text = "$noteCountInFolder Catatan",
+                                    text = "$noteCountInFolder ${strings.notesCountSuffix}",
                                     fontSize = 12.sp,
                                     color = textSecondary
                                 )
@@ -300,8 +314,8 @@ fun NotesScreen(
                         Surface(
                             onClick = { showAddFolderDialog = true },
                             shape = RoundedCornerShape(18.dp),
-                            color = SoftBrown.copy(alpha = 0.08f),
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, SoftBrown.copy(alpha = 0.4f)),
+                            color = softBrown08,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, softBrown40),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -312,7 +326,7 @@ fun NotesScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                        .background(softBrown15, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -326,7 +340,7 @@ fun NotesScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
 
                                 Text(
-                                    text = "Buat Folder Baru",
+                                    text = strings.createNewFolderBtn,
                                     fontSize = 14.sp,
                                     fontFamily = FontFamily.SansSerif,
                                     fontWeight = FontWeight.Bold,
@@ -349,12 +363,12 @@ fun NotesScreen(
                             IconButton(onClick = { activeFolder = null }) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Kembali ke Folder",
+                                    contentDescription = strings.backToFolderDesc,
                                     tint = textPrimary
                                 )
                             }
                             Text(
-                                text = "Folder: $activeFolder",
+                                text = "${strings.folderPrefixLabel} $activeFolder",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = textPrimary
@@ -376,7 +390,7 @@ fun NotesScreen(
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = if (activeFolder != null) "Belum ada catatan di folder ini" else strings.noNotesYet,
+                                    text = if (activeFolder != null) strings.noNotesInFolder else strings.noNotesYet,
                                     color = textSecondary,
                                     fontSize = 14.sp
                                 )
@@ -391,13 +405,13 @@ fun NotesScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(filteredNotes, key = { it.id }) { note ->
-                                ElevatedCard(
+                                Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onOpenEditor(note) },
                                     shape = RoundedCornerShape(18.dp),
-                                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                                    colors = CardDefaults.cardColors(containerColor = surface),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(16.dp)
@@ -405,7 +419,7 @@ fun NotesScreen(
                                         // Folder Badge Tag
                                         Box(
                                             modifier = Modifier
-                                                .background(SoftBrown.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                                .background(softBrown12, RoundedCornerShape(8.dp))
                                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -453,7 +467,7 @@ fun NotesScreen(
                                         Text(
                                             text = note.dateCreated.format(DateTimeFormatter.ofPattern("d MMM yyyy", strings.locale)),
                                             fontSize = 10.sp,
-                                            color = textSecondary.copy(alpha = 0.6f)
+                                            color = textSecondary60
                                         )
                                     }
                                 }
@@ -471,7 +485,7 @@ fun NotesScreen(
                 containerColor = surface,
                 title = {
                     Text(
-                        text = "Pilih Folder Catatan",
+                        text = strings.selectFolderTitle,
                         fontFamily = FontFamily.Serif,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -486,14 +500,14 @@ fun NotesScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Simpan catatan baru ini di folder:",
+                            text = strings.saveNewNoteInFolderLabel,
                             fontSize = 13.sp,
                             color = textSecondary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
 
                         folders.forEach { folderName ->
-                            ElevatedCard(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -501,8 +515,8 @@ fun NotesScreen(
                                         onOpenEditor(Note(title = "", content = "", folderName = folderName))
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.elevatedCardColors(containerColor = line.copy(alpha = 0.1f)),
-                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
+                                colors = CardDefaults.cardColors(containerColor = lineLight10),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -513,7 +527,7 @@ fun NotesScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(36.dp)
-                                            .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                            .background(softBrown15, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -547,7 +561,7 @@ fun NotesScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = SoftBrown, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Buat Folder Baru", color = SoftBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(strings.createNewFolderBtn, color = SoftBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 },
@@ -567,7 +581,7 @@ fun NotesScreen(
                 containerColor = surface,
                 title = {
                     Text(
-                        text = "Buat Folder Baru",
+                        text = strings.createNewFolderBtn,
                         fontFamily = FontFamily.Serif,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -578,8 +592,8 @@ fun NotesScreen(
                     OutlinedTextField(
                         value = newFolderNameInput,
                         onValueChange = { newFolderNameInput = it },
-                        label = { Text("Nama Folder", fontSize = 12.sp, color = textSecondary) },
-                        placeholder = { Text("misal: Pekerjaan", color = textSecondary.copy(alpha = 0.5f)) },
+                        label = { Text(strings.newFolderNameLabel, fontSize = 12.sp, color = textSecondary) },
+                        placeholder = { Text(strings.folderNamePlaceholder, color = textSecondaryHalf) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -587,7 +601,7 @@ fun NotesScreen(
                             focusedTextColor = textPrimary,
                             unfocusedTextColor = textPrimary,
                             focusedBorderColor = SoftBrown,
-                            unfocusedBorderColor = textSecondary.copy(alpha = 0.3f)
+                            unfocusedBorderColor = textSecondary30
                         )
                     )
                 },

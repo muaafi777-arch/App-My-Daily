@@ -24,15 +24,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.ui.theme.SoftBrown
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AddFocusGoalDialog(
     strings: AppStrings,
+    bg: Color,
     surface: Color,
     textPrimary: Color,
     textSecondary: Color,
-    onSave: (String, String, Int) -> Unit,
+    onSave: (String, String, Int, LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
@@ -42,6 +45,11 @@ fun AddFocusGoalDialog(
     var customDaysInput by remember { mutableStateOf(selectedTargetDays.toString()) }
 
     var activeWheelType by remember { mutableStateOf<String?>(null) } // "HOUR" or "MINUTE"
+    
+    var goalDate by remember { mutableStateOf(LocalDate.now()) }
+    var showCalendarPopup by remember { mutableStateOf(false) }
+    
+    val dateFormatter = remember(strings.locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", strings.locale) }
 
     val presetDays = listOf(7, 14, 30, 60, 90)
 
@@ -80,6 +88,36 @@ fun AddFocusGoalDialog(
                         unfocusedBorderColor = textSecondary.copy(alpha = 0.3f)
                     )
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // --- PILIH TANGGAL MULAI ---
+                Text(
+                    text = strings.taskDateLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCalendarPopup = true }
+                ) {
+                    OutlinedTextField(
+                        value = goalDate.format(dateFormatter),
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = false,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = textPrimary,
+                            disabledBorderColor = textSecondary.copy(alpha = 0.3f),
+                            disabledLabelColor = textSecondary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -223,7 +261,7 @@ fun AddFocusGoalDialog(
                 onClick = {
                     if (title.trim().isNotEmpty() && selectedTargetDays > 0) {
                         val formattedTime = String.format("%02d:%02d", selectedHour, selectedMinute)
-                        onSave(title.trim(), formattedTime, selectedTargetDays)
+                        onSave(title.trim(), formattedTime, selectedTargetDays, goalDate)
                         onDismiss()
                     }
                 },
@@ -248,10 +286,27 @@ fun AddFocusGoalDialog(
         val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentVal.coerceIn(0, itemsList.lastIndex))
         val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
 
-        LaunchedEffect(listState.isScrollInProgress) {
-            if (!listState.isScrollInProgress) {
-                val snappedIndex = listState.firstVisibleItemIndex.coerceIn(0, itemsList.lastIndex)
-                val snappedValue = itemsList[snappedIndex]
+        val currentIndex by remember {
+            derivedStateOf {
+                val layoutInfo = listState.layoutInfo
+                val center = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                var closestIndex = 0
+                var minDiff = Int.MAX_VALUE
+                for (item in layoutInfo.visibleItemsInfo) {
+                    val itemCenter = item.offset + item.size / 2
+                    val diff = kotlin.math.abs(itemCenter - center)
+                    if (diff < minDiff) {
+                        minDiff = diff
+                        closestIndex = item.index
+                    }
+                }
+                closestIndex
+            }
+        }
+
+        LaunchedEffect(currentIndex) {
+            if (currentIndex in itemsList.indices) {
+                val snappedValue = itemsList[currentIndex]
                 if (isHour) {
                     selectedHour = snappedValue
                 } else {
@@ -338,6 +393,23 @@ fun AddFocusGoalDialog(
                     Text(strings.cancel, color = textSecondary)
                 }
             }
+        )
+    }
+
+    // --- POP-UP DIALOG KALENDER ---
+    if (showCalendarPopup) {
+        FullMonthCalendarDialog(
+            selectedDate = goalDate,
+            strings = strings,
+            bg = bg,
+            surface = surface,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            onDateSelected = { 
+                goalDate = it
+                showCalendarPopup = false
+            },
+            onDismiss = { showCalendarPopup = false }
         )
     }
 }

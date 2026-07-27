@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import com.zyudev.mydaily.data.StorageManager
 import com.zyudev.mydaily.data.cancelTaskNotification
+import com.zyudev.mydaily.data.scheduleFocusGoalNotifications
+import com.zyudev.mydaily.data.cancelFocusGoalNotifications
 import com.zyudev.mydaily.data.getAppStrings
 import com.zyudev.mydaily.data.scheduleTaskNotification
 import com.zyudev.mydaily.model.AppLanguage
@@ -53,6 +55,7 @@ import com.zyudev.mydaily.ui.screens.ProfileScreen
 import com.zyudev.mydaily.ui.screens.ScheduleScreen
 import com.zyudev.mydaily.ui.screens.SettingsScreen
 import com.zyudev.mydaily.ui.theme.*
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -66,14 +69,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class NavScreen {
-    HOME, SCHEDULE, PROFILE
+enum class NavScreen(val index: Int) {
+    HOME(0), SCHEDULE(1), PROFILE(2)
 }
 
 @Composable
 fun MyDailyApp() {
     val context = LocalContext.current
     val storageManager = remember { StorageManager(context) }
+    val scope = rememberCoroutineScope()
 
     // State Pengaturan (Tema & Bahasa)
     var isDarkMode by remember { mutableStateOf(storageManager.loadDarkMode()) }
@@ -123,29 +127,43 @@ fun MyDailyApp() {
     }
 
     // Persistent State
-    var tasks by remember { mutableStateOf(storageManager.loadTasks()) }
-    var notes by remember { mutableStateOf(storageManager.loadNotes()) }
-    var focusGoals by remember { mutableStateOf(storageManager.loadFocusGoals()) }
+    var tasks by remember { mutableStateOf<List<Task>>(emptyList()) }
+    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
+    var focusGoals by remember { mutableStateOf<List<FocusGoal>>(emptyList()) }
 
-    // Gabungkan Tugas Biasa dengan Target Fokus Aktif untuk Tampilan
+    LaunchedEffect(Unit) {
+        storageManager.initialize()
+        tasks = storageManager.loadTasks()
+        notes = storageManager.loadNotes()
+        focusGoals = storageManager.loadFocusGoals()
+    }
+
+    // Gabungkan Tugas Biasa dengan Target Fokus Aktif untuk Tampilan (dioptimasi: hanya 2 minggu sekitar hari ini)
     val displayTasks: List<Task> = remember(tasks, focusGoals) {
+        val today = LocalDate.now()
+        val windowStart = today.minusDays(7)
+        val windowEnd = today.plusDays(7)
         val focusTasksList = mutableListOf<Task>()
         focusGoals.forEach { goal ->
             val endGoalDate = goal.startDate.plusDays(goal.targetDays.toLong() - 1)
-            var curr = goal.startDate
-            while (!curr.isAfter(endGoalDate)) {
-                focusTasksList.add(
-                    Task(
-                        id = "focus_${goal.id}_$curr",
-                        date = curr,
-                        time = goal.time,
-                        title = goal.title,
-                        isCompleted = goal.isCompletedForDate(curr),
-                        isFocusTask = true,
-                        focusGoalId = goal.id
+            val rangeStart = maxOf(goal.startDate, windowStart)
+            val rangeEnd = minOf(endGoalDate, windowEnd)
+            if (!rangeStart.isAfter(rangeEnd)) {
+                var curr = rangeStart
+                while (!curr.isAfter(rangeEnd)) {
+                    focusTasksList.add(
+                        Task(
+                            id = "focus_${goal.id}_$curr",
+                            date = curr,
+                            time = goal.time,
+                            title = goal.title,
+                            isCompleted = goal.isCompletedForDate(curr),
+                            isFocusTask = true,
+                            focusGoalId = goal.id
+                        )
                     )
-                )
-                curr = curr.plusDays(1)
+                    curr = curr.plusDays(1)
+                }
             }
         }
         tasks + focusTasksList
@@ -163,21 +181,29 @@ fun MyDailyApp() {
     var isNotesFrameOpen by remember { mutableStateOf(false) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
     var activeNoteForEditor by remember { mutableStateOf<Note?>(null) }
-    var noteFolders by remember { mutableStateOf(storageManager.loadNoteFolders()) }
+    var noteFolders by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        noteFolders = storageManager.loadNoteFolders()
+    }
 
     // Auto-refresh notes & folders from Storage whenever Notes frame opens or App resumes from background
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, isNotesFrameOpen) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                notes = storageManager.loadNotes()
-                noteFolders = storageManager.loadNoteFolders()
+                scope.launch {
+                    notes = storageManager.loadNotes()
+                    noteFolders = storageManager.loadNoteFolders()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         if (isNotesFrameOpen) {
-            notes = storageManager.loadNotes()
-            noteFolders = storageManager.loadNoteFolders()
+            scope.launch {
+                notes = storageManager.loadNotes()
+                noteFolders = storageManager.loadNoteFolders()
+            }
         }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -241,12 +267,12 @@ fun MyDailyApp() {
                         } else goal
                     }
                     focusGoals = updatedGoals
-                    storageManager.saveFocusGoals(updatedGoals)
+                    scope.launch { storageManager.saveFocusGoals(updatedGoals) }
                 }
             } else {
                 val updated = tasks.map { if (it.id == taskId) it.copy(isCompleted = !it.isCompleted) else it }
                 tasks = updated
-                storageManager.saveTasks(updated)
+                scope.launch { storageManager.saveTasks(updated) }
             }
         }
     }
@@ -348,8 +374,17 @@ fun MyDailyApp() {
                 AnimatedContent(
                     targetState = Pair(Pair(isNoteEditorOpen, isNotesFrameOpen), Pair(Pair(isSettingsFrameOpen, isFocusModeOpen), currentScreen)),
                     transitionSpec = {
-                        (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(300)))
-                            .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(300)))
+                        val targetNav = targetState.second.second
+                        val initialNav = initialState.second.second
+                        val isNavigatingRight = targetNav.index >= initialNav.index
+
+                        if (isNavigatingRight) {
+                            slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> fullWidth })
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> -fullWidth }))
+                        } else {
+                            slideInHorizontally(animationSpec = tween(200), initialOffsetX = { fullWidth -> -fullWidth })
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { fullWidth -> fullWidth }))
+                        } using SizeTransform(clip = false)
                     },
                     label = "MainScreenTransition"
                 ) { (editorAndNotes, settingsFocusScreen) ->
@@ -374,13 +409,13 @@ fun MyDailyApp() {
                                     notes + savedNote
                                 }
                                 notes = updatedNotes
-                                storageManager.saveNotes(updatedNotes)
+                                scope.launch { storageManager.saveNotes(updatedNotes) }
                                 isNoteEditorOpen = false
                             },
                             onDeleteNote = { noteId ->
                                 val updatedNotes = notes.filter { it.id != noteId }
                                 notes = updatedNotes
-                                storageManager.saveNotes(updatedNotes)
+                                scope.launch { storageManager.saveNotes(updatedNotes) }
                                 isNoteEditorOpen = false
                             },
                             onBack = { isNoteEditorOpen = false }
@@ -403,7 +438,7 @@ fun MyDailyApp() {
                                 if (!noteFolders.contains(newFolder)) {
                                     val updatedFolders = noteFolders + newFolder
                                     noteFolders = updatedFolders
-                                    storageManager.saveNoteFolders(updatedFolders)
+                                    scope.launch { storageManager.saveNoteFolders(updatedFolders) }
                                 }
                             },
                             onBack = { isNotesFrameOpen = false }
@@ -412,19 +447,24 @@ fun MyDailyApp() {
                         FocusModeScreen(
                             focusGoals = focusGoals,
                             strings = strings,
+                            bg = bg,
                             surface = surface,
                             textPrimary = textPrimary,
                             textSecondary = textSecondary,
                             line = line,
-                            onAddGoal = { title, time, days ->
+                            onAddGoal = { title, time, days, startDate ->
                                 val newGoal = FocusGoal(
                                     title = title,
                                     time = time,
-                                    targetDays = days
+                                    targetDays = days,
+                                    startDate = startDate
                                 )
                                 val updated = focusGoals + newGoal
                                 focusGoals = updated
-                                storageManager.saveFocusGoals(updated)
+                                scope.launch { storageManager.saveFocusGoals(updated) }
+                                if (isNotificationEnabled) {
+                                    scheduleFocusGoalNotifications(context, newGoal, strings)
+                                }
                             },
                             onToggleGoalDone = { goalId ->
                                  val todayDate = LocalDate.now()
@@ -448,13 +488,17 @@ fun MyDailyApp() {
                                          } else goal
                                      }
                                      focusGoals = updatedGoals
-                                     storageManager.saveFocusGoals(updatedGoals)
+                                     scope.launch { storageManager.saveFocusGoals(updatedGoals) }
                                  }
                              },
                             onDeleteGoal = { goalId ->
+                                val goalToDelete = focusGoals.find { it.id == goalId }
+                                goalToDelete?.let {
+                                    cancelFocusGoalNotifications(context, it)
+                                }
                                 val updated = focusGoals.filter { it.id != goalId }
                                 focusGoals = updated
-                                storageManager.saveFocusGoals(updated)
+                                scope.launch { storageManager.saveFocusGoals(updated) }
                             },
                             onBack = { isFocusModeOpen = false }
                         )
@@ -526,7 +570,7 @@ fun MyDailyApp() {
                                     cancelTaskNotification(context, taskId)
                                     val updated = tasks.filter { it.id != taskId }
                                     tasks = updated
-                                    storageManager.saveTasks(updated)
+                                    scope.launch { storageManager.saveTasks(updated) }
                                 }
                             )
                             NavScreen.PROFILE -> ProfileScreen(
@@ -585,14 +629,14 @@ fun MyDailyApp() {
                     if (editingTask != null) {
                         val updated = tasks.map { if (it.id == savedTask.id) savedTask else it }
                         tasks = updated
-                        storageManager.saveTasks(updated)
+                        scope.launch { storageManager.saveTasks(updated) }
                         if (isNotificationEnabled) {
                             scheduleTaskNotification(context, savedTask, strings)
                         }
                     } else {
                         val updated = tasks + savedTask
                         tasks = updated
-                        storageManager.saveTasks(updated)
+                        scope.launch { storageManager.saveTasks(updated) }
                         if (isNotificationEnabled) {
                             scheduleTaskNotification(context, savedTask, strings)
                         }
@@ -620,11 +664,11 @@ fun MyDailyApp() {
                     if (editingNote != null) {
                         val updated = notes.map { if (it.id == savedNote.id) savedNote else it }
                         notes = updated
-                        storageManager.saveNotes(updated)
+                        scope.launch { storageManager.saveNotes(updated) }
                     } else {
                         val updated = notes + savedNote
                         notes = updated
-                        storageManager.saveNotes(updated)
+                        scope.launch { storageManager.saveNotes(updated) }
                     }
                     showNoteDialog = false
                     editingNote = null
