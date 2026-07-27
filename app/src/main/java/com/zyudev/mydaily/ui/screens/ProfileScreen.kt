@@ -1,6 +1,7 @@
 package com.zyudev.mydaily.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
@@ -41,7 +43,8 @@ fun ProfileScreen(
     textPrimary: Color,
     textSecondary: Color,
     line: Color,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenFocusMode: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
@@ -61,7 +64,7 @@ fun ProfileScreen(
                 detectTapGestures(onTap = { focusManager.clearFocus() })
             }
     ) {
-        // --- FIXED HEADER ROW (TIDAK IKUT SCROLL) ---
+        // --- FIXED HEADER ROW ---
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -85,7 +88,6 @@ fun ProfileScreen(
                 )
             }
 
-            // Top-Right Gear ⚙️ Settings Icon Button
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier
@@ -110,7 +112,7 @@ fun ProfileScreen(
                 .verticalScroll(scrollState)
                 .padding(24.dp)
         ) {
-            // --- KARTU PROFIL (TAMPILAN HORIZONTAL / KE SAMPING) ---
+            // --- KARTU PROFIL ---
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -123,7 +125,6 @@ fun ProfileScreen(
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Badge Avatar Inisial (Kiri)
                     Box(
                         modifier = Modifier
                             .size(64.dp)
@@ -142,7 +143,6 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.width(20.dp))
 
-                    // Nama User (Samping Kanan Avatar)
                     Column {
                         Text(
                             text = displayName,
@@ -159,6 +159,72 @@ fun ProfileScreen(
                             color = textSecondary
                         )
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // --- KARTU AKSES MODE FOKUS & KONSISTENSI 🎯🔥 ---
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenFocusMode() },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = surface),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(id = com.zyudev.mydaily.R.drawable.ic_target_focus),
+                                contentDescription = "Focus Mode",
+                                tint = SoftBrown,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
+                        Column {
+                            Text(
+                                text = strings.focusModeTitle,
+                                fontSize = 16.sp,
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = strings.focusModeSubtitle,
+                                fontSize = 11.sp,
+                                color = textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = "Open Focus Mode",
+                        tint = SoftBrown,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
 

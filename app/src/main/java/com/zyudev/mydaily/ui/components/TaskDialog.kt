@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 package com.zyudev.mydaily.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,7 +25,6 @@ import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.ui.theme.SoftBrown
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDialog(
     initialTask: Task?,
@@ -38,8 +40,8 @@ fun TaskDialog(
 ) {
     var title by remember { mutableStateOf(initialTask?.title ?: "") }
 
-    var selectedHour by remember { mutableStateOf(9) }
-    var selectedMinute by remember { mutableStateOf(0) }
+    var selectedHour by remember { mutableIntStateOf(9) }
+    var selectedMinute by remember { mutableIntStateOf(0) }
 
     var showHourPopup by remember { mutableStateOf(false) }
     var showMinutePopup by remember { mutableStateOf(false) }
@@ -53,7 +55,7 @@ fun TaskDialog(
                     val minPart = parts[1].split(" ")[0].trim().toInt()
                     selectedMinute = minPart.coerceIn(0, 59)
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // fallback
             }
         }
@@ -227,7 +229,6 @@ fun TaskDialog(
             formatVal = { if (it < 10) "0$it" else "$it" },
             strings = strings,
             surface = surface,
-            bg = bg,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
             onDismiss = { showHourPopup = false },
@@ -248,7 +249,6 @@ fun TaskDialog(
             formatVal = { if (it < 10) "0$it" else "$it" },
             strings = strings,
             surface = surface,
-            bg = bg,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
             onDismiss = { showMinutePopup = false },
@@ -268,62 +268,69 @@ private fun ScrollablePickerModalDialog(
     formatVal: (Int) -> String,
     strings: AppStrings,
     surface: Color,
-    bg: Color,
     textPrimary: Color,
     textSecondary: Color,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
-    var tempVal by remember { mutableStateOf(selectedVal) }
+    var tempVal by remember(selectedVal) { mutableIntStateOf(selectedVal) }
     val initialIndex = remember { items.indexOf(selectedVal).coerceAtLeast(0) }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initialIndex - 2).coerceAtLeast(0))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (!listState.isScrollInProgress) {
+            val snappedIndex = listState.firstVisibleItemIndex.coerceIn(0, items.lastIndex)
+            val snappedVal = items[snappedIndex]
+            tempVal = snappedVal
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = surface,
-        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = title,
-                fontSize = 18.sp,
                 fontFamily = FontFamily.Serif,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = textPrimary
             )
         },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Gulir ke atas / bawah untuk memilih",
-                    fontSize = 12.sp,
-                    color = textSecondary
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // List Vertikal Gulir (Scrollable Wheel)
-                LazyColumn(
-                    state = listState,
+                // Highlight Bar Tengah
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .height(44.dp)
+                        .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                )
+
+                // List Vertikal Wheel Picker dengan Auto Snap
+                LazyColumn(
+                    state = listState,
+                    flingBehavior = snapFlingBehavior,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 78.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     items(items) { valItem ->
-                        val isSelected = tempVal == valItem
+                        val isSelected = valItem == tempVal
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.7f)
-                                .height(46.dp)
-                                .background(
-                                    color = if (isSelected) SoftBrown else bg,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { tempVal = valItem },
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clickable {
+                                    tempVal = valItem
+                                    onConfirm(valItem)
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -331,7 +338,7 @@ private fun ScrollablePickerModalDialog(
                                 fontSize = if (isSelected) 22.sp else 16.sp,
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else textPrimary
+                                color = if (isSelected) SoftBrown else textSecondary.copy(alpha = 0.6f)
                             )
                         }
                     }
@@ -339,16 +346,10 @@ private fun ScrollablePickerModalDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirm(tempVal) },
-                colors = ButtonDefaults.buttonColors(containerColor = SoftBrown)
-            ) {
-                Text(strings.save, color = Color.White)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.cancel, color = textSecondary)
+            TextButton(onClick = {
+                onConfirm(tempVal)
+            }) {
+                Text(strings.close, color = SoftBrown)
             }
         }
     )

@@ -3,6 +3,7 @@ package com.zyudev.mydaily.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +21,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.ui.theme.DeleteRed
+import com.zyudev.mydaily.ui.theme.SoftBrown
 
 @Composable
 fun TaskItem(
     task: Task,
+    strings: AppStrings,
     surface: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -69,7 +73,9 @@ fun TaskItem(
         Spacer(modifier = Modifier.width(10.dp))
 
         ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggle() },
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.elevatedCardColors(containerColor = surface),
             elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
@@ -91,13 +97,39 @@ fun TaskItem(
                 Box(modifier = Modifier.height(20.dp).width(1.dp).background(line))
                 Spacer(modifier = Modifier.width(10.dp))
 
-                Text(
-                    text = task.title,
-                    fontSize = 14.sp,
-                    color = if (task.isCompleted) textSecondary.copy(alpha = 0.6f) else textPrimary,
-                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        fontSize = 14.sp,
+                        color = if (task.isCompleted) textSecondary.copy(alpha = 0.6f) else textPrimary,
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                    )
+
+                    if (task.isFocusTask) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(id = com.zyudev.mydaily.R.drawable.ic_target_focus),
+                                    contentDescription = null,
+                                    tint = SoftBrown,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = strings.focusTaskBadge,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SoftBrown
+                                )
+                            }
+                        }
+                    }
+                }
 
                 IconButton(onClick = onToggle, modifier = Modifier.size(24.dp)) {
                     if (task.isCompleted) {
@@ -107,16 +139,18 @@ fun TaskItem(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                if (!task.isFocusTask) {
+                    Spacer(modifier = Modifier.width(4.dp))
 
-                IconButton(onClick = onEdit, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = textSecondary, modifier = Modifier.size(16.dp))
-                }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = textSecondary, modifier = Modifier.size(16.dp))
+                    }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = DeleteRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                    IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = DeleteRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

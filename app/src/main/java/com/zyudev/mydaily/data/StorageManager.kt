@@ -11,6 +11,7 @@ import com.zyudev.mydaily.model.AppSound
 import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 
 class StorageManager(context: Context) {
@@ -129,5 +130,66 @@ class StorageManager(context: Context) {
 
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
     fun loadUserName(): String = prefs.getString("user_name", "User") ?: "User"
+
+    fun saveFocusGoals(goals: List<com.zyudev.mydaily.model.FocusGoal>) {
+        try {
+            val jsonArray = JSONArray()
+            goals.forEach { goal ->
+                val obj = JSONObject().apply {
+                    put("id", goal.id)
+                    put("title", goal.title)
+                    put("time", goal.time)
+                    put("targetDays", goal.targetDays)
+                    put("completedDays", goal.completedDays)
+                    put("startDate", goal.startDate.toString())
+                    put("lastCompletedDate", goal.lastCompletedDate?.toString() ?: "")
+                    val completedDatesArr = JSONArray()
+                    goal.completedDates.forEach { completedDatesArr.put(it.toString() as Any) }
+                    put("completedDates", completedDatesArr)
+                }
+                jsonArray.put(obj as Any)
+            }
+            prefs.edit().putString("saved_focus_goals", jsonArray.toString()).apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun loadFocusGoals(): List<com.zyudev.mydaily.model.FocusGoal> {
+        val jsonStr = prefs.getString("saved_focus_goals", null) ?: return emptyList()
+        val list = mutableListOf<com.zyudev.mydaily.model.FocusGoal>()
+        try {
+            val jsonArray = JSONArray(jsonStr)
+            for (i in 0 until jsonArray.length()) {
+                val obj = jsonArray.getJSONObject(i)
+                val lastDateStr = obj.optString("lastCompletedDate", "")
+                val completedDatesArr = obj.optJSONArray("completedDates")
+                val completedDatesList = mutableListOf<LocalDate>()
+                if (completedDatesArr != null) {
+                    for (j in 0 until completedDatesArr.length()) {
+                        try {
+                            completedDatesList.add(LocalDate.parse(completedDatesArr.getString(j)))
+                        } catch (e: Exception) {}
+                    }
+                }
+
+                list.add(
+                    com.zyudev.mydaily.model.FocusGoal(
+                        id = obj.getString("id"),
+                        title = obj.getString("title"),
+                        time = obj.getString("time"),
+                        targetDays = obj.getInt("targetDays"),
+                        completedDays = obj.getInt("completedDays"),
+                        startDate = LocalDate.parse(obj.getString("startDate")),
+                        lastCompletedDate = if (lastDateStr.isNotEmpty()) LocalDate.parse(lastDateStr) else null,
+                        completedDates = completedDatesList
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
 }
 

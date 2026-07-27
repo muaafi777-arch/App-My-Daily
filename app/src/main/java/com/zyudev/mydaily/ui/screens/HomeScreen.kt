@@ -2,6 +2,7 @@ package com.zyudev.mydaily.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -246,11 +247,12 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(todayTasks) { task ->
+            items(todayTasks, key = { "${it.id}_${it.isCompleted}" }) { task ->
                 ElevatedCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp),
+                        .padding(bottom = 14.dp)
+                        .clickable { onToggleTask(task.id) },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.elevatedCardColors(containerColor = surface),
                     elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
@@ -285,15 +287,39 @@ fun HomeScreen(
                         
                         Spacer(modifier = Modifier.width(16.dp))
                         
-                        // Task Title
-                        Text(
-                            text = task.title,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (task.isCompleted) textSecondary.copy(alpha = 0.5f) else textPrimary,
-                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = task.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (task.isCompleted) textSecondary.copy(alpha = 0.5f) else textPrimary,
+                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                            )
+                            if (task.isFocusTask) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = com.zyudev.mydaily.R.drawable.ic_target_focus),
+                                            contentDescription = null,
+                                            tint = SoftBrown,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = strings.focusTaskBadge,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SoftBrown
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         
                         // Checkbox Icon
                         IconButton(
