@@ -26,6 +26,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
@@ -40,9 +43,11 @@ import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.model.isTaskTimePassed
 import com.zyudev.mydaily.ui.components.FullMonthCalendarDialog
 import com.zyudev.mydaily.ui.components.NoteDialog
+import com.zyudev.mydaily.ui.components.SidebarDrawer
 import com.zyudev.mydaily.ui.components.TaskDialog
 import com.zyudev.mydaily.ui.screens.FocusModeScreen
 import com.zyudev.mydaily.ui.screens.HomeScreen
+import com.zyudev.mydaily.ui.screens.NoteEditorScreen
 import com.zyudev.mydaily.ui.screens.NotesScreen
 import com.zyudev.mydaily.ui.screens.ProfileScreen
 import com.zyudev.mydaily.ui.screens.ScheduleScreen
@@ -62,7 +67,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class NavScreen {
-    HOME, SCHEDULE, NOTES, PROFILE
+    HOME, SCHEDULE, PROFILE
 }
 
 @Composable
@@ -122,15 +127,6 @@ fun MyDailyApp() {
     var notes by remember { mutableStateOf(storageManager.loadNotes()) }
     var focusGoals by remember { mutableStateOf(storageManager.loadFocusGoals()) }
 
-    // Dialog & Frame States
-    var showTaskDialog by remember { mutableStateOf(false) }
-    var editingTask by remember { mutableStateOf<Task?>(null) }
-    var showNoteDialog by remember { mutableStateOf(false) }
-    var editingNote by remember { mutableStateOf<Note?>(null) }
-    var showFullCalendar by remember { mutableStateOf(false) }
-    var isSettingsFrameOpen by remember { mutableStateOf(false) }
-    var isFocusModeOpen by remember { mutableStateOf(false) }
-
     // Gabungkan Tugas Biasa dengan Target Fokus Aktif untuk Tampilan
     val displayTasks: List<Task> = remember(tasks, focusGoals) {
         val focusTasksList = mutableListOf<Task>()
@@ -155,9 +151,48 @@ fun MyDailyApp() {
         tasks + focusTasksList
     }
 
+    // Dialog & Frame States
+    var showTaskDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<Task?>(null) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf<Note?>(null) }
+    var showFullCalendar by remember { mutableStateOf(false) }
+    var isSettingsFrameOpen by remember { mutableStateOf(false) }
+    var isFocusModeOpen by remember { mutableStateOf(false) }
+    var isSidebarOpen by remember { mutableStateOf(false) }
+    var isNotesFrameOpen by remember { mutableStateOf(false) }
+    var isNoteEditorOpen by remember { mutableStateOf(false) }
+    var activeNoteForEditor by remember { mutableStateOf<Note?>(null) }
+    var noteFolders by remember { mutableStateOf(storageManager.loadNoteFolders()) }
+
+    // Auto-refresh notes & folders from Storage whenever Notes frame opens or App resumes from background
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, isNotesFrameOpen) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notes = storageManager.loadNotes()
+                noteFolders = storageManager.loadNoteFolders()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (isNotesFrameOpen) {
+            notes = storageManager.loadNotes()
+            noteFolders = storageManager.loadNoteFolders()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     // Handle System Back Button (Hardware / Gesture Back)
     BackHandler(enabled = showFullCalendar) {
         showFullCalendar = false
+    }
+    BackHandler(enabled = isNoteEditorOpen) {
+        isNoteEditorOpen = false
+    }
+    BackHandler(enabled = isNotesFrameOpen && !isNoteEditorOpen) {
+        isNotesFrameOpen = false
     }
     BackHandler(enabled = showTaskDialog && !showFullCalendar) {
         showTaskDialog = false
@@ -165,13 +200,16 @@ fun MyDailyApp() {
     BackHandler(enabled = showNoteDialog && !showTaskDialog && !showFullCalendar) {
         showNoteDialog = false
     }
-    BackHandler(enabled = isFocusModeOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
+    BackHandler(enabled = isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
         isFocusModeOpen = false
     }
-    BackHandler(enabled = isSettingsFrameOpen && !isFocusModeOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
+    BackHandler(enabled = isSidebarOpen) {
+        isSidebarOpen = false
+    }
+    BackHandler(enabled = isSettingsFrameOpen && !isSidebarOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar) {
         isSettingsFrameOpen = false
     }
-    BackHandler(enabled = !isSettingsFrameOpen && !isFocusModeOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar && currentScreen != NavScreen.HOME) {
+    BackHandler(enabled = !isSidebarOpen && !isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && !showTaskDialog && !showNoteDialog && !showFullCalendar && currentScreen != NavScreen.HOME) {
         currentScreen = NavScreen.HOME
     }
 
@@ -223,7 +261,7 @@ fun MyDailyApp() {
     ) {
         Scaffold(
             bottomBar = {
-                if (!isSettingsFrameOpen && !isFocusModeOpen) {
+                if (!isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen) {
                     NavigationBar(
                         containerColor = surface,
                         contentColor = textPrimary
@@ -265,24 +303,6 @@ fun MyDailyApp() {
                             )
                         )
                         NavigationBarItem(
-                            selected = currentScreen == NavScreen.NOTES,
-                            onClick = { currentScreen = NavScreen.NOTES },
-                            label = { Text(strings.navNotes) },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Description,
-                                    contentDescription = strings.navNotes
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SoftBrown,
-                                selectedTextColor = SoftBrown,
-                                unselectedIconColor = textSecondary,
-                                unselectedTextColor = textSecondary,
-                                indicatorColor = SoftBrown.copy(alpha = 0.2f)
-                            )
-                        )
-                        NavigationBarItem(
                             selected = currentScreen == NavScreen.PROFILE,
                             onClick = { currentScreen = NavScreen.PROFILE },
                             label = { Text(strings.navProfile) },
@@ -304,22 +324,17 @@ fun MyDailyApp() {
                 }
             },
             floatingActionButton = {
-                if (!isSettingsFrameOpen && !isFocusModeOpen && currentScreen != NavScreen.PROFILE && currentScreen != NavScreen.HOME) {
+                if (!isSettingsFrameOpen && !isFocusModeOpen && !isNotesFrameOpen && !isNoteEditorOpen && currentScreen == NavScreen.SCHEDULE) {
                     FloatingActionButton(
                         onClick = {
-                            if (currentScreen == NavScreen.NOTES) {
-                                editingNote = null
-                                showNoteDialog = true
-                            } else {
-                                editingTask = null
-                                showTaskDialog = true
-                            }
+                            editingTask = null
+                            showTaskDialog = true
                         },
                         containerColor = SoftBrown,
                         contentColor = Color.White,
                         shape = CircleShape
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add")
+                        Icon(Icons.Filled.Add, contentDescription = "Add Task")
                     }
                 }
             },
@@ -331,14 +346,69 @@ fun MyDailyApp() {
                     .padding(paddingValues)
             ) {
                 AnimatedContent(
-                    targetState = Pair(isSettingsFrameOpen, isFocusModeOpen),
+                    targetState = Pair(Pair(isNoteEditorOpen, isNotesFrameOpen), Pair(Pair(isSettingsFrameOpen, isFocusModeOpen), currentScreen)),
                     transitionSpec = {
                         (slideInHorizontally(animationSpec = tween(300), initialOffsetX = { fullWidth -> fullWidth }) + fadeIn(animationSpec = tween(300)))
                             .togetherWith(slideOutHorizontally(animationSpec = tween(300), targetOffsetX = { fullWidth -> -fullWidth }) + fadeOut(animationSpec = tween(300)))
                     },
                     label = "MainScreenTransition"
-                ) { (settingsOpen, focusOpen) ->
-                    if (focusOpen) {
+                ) { (editorAndNotes, settingsFocusScreen) ->
+                    val (editorOpen, notesFrameOpen) = editorAndNotes
+                    val (settingsAndFocus, screen) = settingsFocusScreen
+                    val (settingsOpen, focusOpen) = settingsAndFocus
+                    if (editorOpen) {
+                        NoteEditorScreen(
+                            initialNote = activeNoteForEditor,
+                            folders = noteFolders,
+                            strings = strings,
+                            bg = bg,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onSaveNote = { savedNote ->
+                                val exists = notes.any { it.id == savedNote.id }
+                                val updatedNotes = if (exists) {
+                                    notes.map { if (it.id == savedNote.id) savedNote else it }
+                                } else {
+                                    notes + savedNote
+                                }
+                                notes = updatedNotes
+                                storageManager.saveNotes(updatedNotes)
+                                isNoteEditorOpen = false
+                            },
+                            onDeleteNote = { noteId ->
+                                val updatedNotes = notes.filter { it.id != noteId }
+                                notes = updatedNotes
+                                storageManager.saveNotes(updatedNotes)
+                                isNoteEditorOpen = false
+                            },
+                            onBack = { isNoteEditorOpen = false }
+                        )
+                    } else if (notesFrameOpen) {
+                        NotesScreen(
+                            notes = notes,
+                            folders = noteFolders,
+                            strings = strings,
+                            bg = bg,
+                            surface = surface,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            line = line,
+                            onOpenEditor = { note ->
+                                activeNoteForEditor = note
+                                isNoteEditorOpen = true
+                            },
+                            onAddFolder = { newFolder ->
+                                if (!noteFolders.contains(newFolder)) {
+                                    val updatedFolders = noteFolders + newFolder
+                                    noteFolders = updatedFolders
+                                    storageManager.saveNoteFolders(updatedFolders)
+                                }
+                            },
+                            onBack = { isNotesFrameOpen = false }
+                        )
+                    } else if (focusOpen) {
                         FocusModeScreen(
                             focusGoals = focusGoals,
                             strings = strings,
@@ -423,7 +493,7 @@ fun MyDailyApp() {
                             onBack = { isSettingsFrameOpen = false }
                         )
                     } else {
-                        when (currentScreen) {
+                        when (screen) {
                             NavScreen.HOME -> HomeScreen(
                                 userName = userName,
                                 tasks = displayTasks,
@@ -434,7 +504,8 @@ fun MyDailyApp() {
                                 textSecondary = textSecondary,
                                 line = line,
                                 onToggleTask = handleToggleTask,
-                                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE }
+                                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE },
+                                onOpenSidebar = { isSidebarOpen = true }
                             )
                             NavScreen.SCHEDULE -> ScheduleScreen(
                                 tasks = displayTasks,
@@ -458,26 +529,9 @@ fun MyDailyApp() {
                                     storageManager.saveTasks(updated)
                                 }
                             )
-                            NavScreen.NOTES -> NotesScreen(
-                                notes = notes,
-                                strings = strings,
-                                bannerBg = bannerBg,
-                                surface = surface,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                onEditNote = { note ->
-                                    editingNote = note
-                                    showNoteDialog = true
-                                },
-                                onDeleteNote = { noteId ->
-                                    val updated = notes.filter { it.id != noteId }
-                                    notes = updated
-                                    storageManager.saveNotes(updated)
-                                }
-                            )
                             NavScreen.PROFILE -> ProfileScreen(
                                 userName = userName,
-                                tasks = tasks,
+                                tasks = displayTasks,
                                 notes = notes,
                                 strings = strings,
                                 bannerBg = bannerBg,
@@ -575,6 +629,25 @@ fun MyDailyApp() {
                     showNoteDialog = false
                     editingNote = null
                 }
+            )
+        }
+
+        // Sidebar Menu Drawer Sheet
+        if (isSidebarOpen) {
+            SidebarDrawer(
+                userName = userName,
+                strings = strings,
+                bannerBg = bannerBg,
+                surface = surface,
+                textPrimary = textPrimary,
+                textSecondary = textSecondary,
+                line = line,
+                onDismiss = { isSidebarOpen = false },
+                onOpenSettings = { isSettingsFrameOpen = true },
+                onOpenFocusMode = { isFocusModeOpen = true },
+                onNavigateToSchedule = { currentScreen = NavScreen.SCHEDULE },
+                onNavigateToNotes = { isNotesFrameOpen = true },
+                onNavigateToProfile = { currentScreen = NavScreen.PROFILE }
             )
         }
     }

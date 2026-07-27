@@ -20,6 +20,7 @@ class StorageManager(context: Context) {
     private val database = AppDatabase.getDatabase(appContext)
     private val taskDao = database.taskDao()
     private val noteDao = database.noteDao()
+    private val documentSync = DocumentStorageSync(appContext)
 
     private val prefs: SharedPreferences = try {
         val masterKey = MasterKey.Builder(appContext)
@@ -40,6 +41,21 @@ class StorageManager(context: Context) {
 
     init {
         migrateLegacyDataIfNecessary()
+        try {
+            documentSync.cleanUpLegacyPublicDir()
+            val dbNotes = noteDao.getAllNotes()
+            if (dbNotes.isEmpty()) {
+                val docNotes = documentSync.readNotesFromDocuments()
+                if (docNotes.isNotEmpty()) {
+                    noteDao.insertNotes(docNotes.map { NoteEntity.fromNote(it) })
+                    saveNoteFolders(documentSync.readFoldersFromDocuments())
+                }
+            } else {
+                documentSync.syncNotesToDocuments(dbNotes.map { it.toNote() }, loadNoteFolders())
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     private fun migrateLegacyDataIfNecessary() {
@@ -103,18 +119,46 @@ class StorageManager(context: Context) {
     }
 
     fun loadTasks(): List<Task> {
-        return taskDao.getAllTasks().map { it.toTask() }
+        return try {
+            taskDao.getAllTasks().map { it.toTask() }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
     }
 
     fun saveNotes(notes: List<Note>) {
-        noteDao.deleteAllNotes()
-        if (notes.isNotEmpty()) {
-            noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
+        try {
+            noteDao.deleteAllNotes()
+            if (notes.isNotEmpty()) {
+                noteDao.insertNotes(notes.map { NoteEntity.fromNote(it) })
+            }
+            documentSync.syncNotesToDocuments(notes, loadNoteFolders())
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     fun loadNotes(): List<Note> {
-        return noteDao.getAllNotes().map { it.toNote() }
+        return try {
+            val dbNotes = noteDao.getAllNotes().map { it.toNote() }.toMutableList()
+            val docNotes = documentSync.readNotesFromDocuments()
+
+            var hasNewNotesFromDocs = false
+            docNotes.forEach { docNote ->
+                val existsInDb = dbNotes.any { it.title.equals(docNote.title, ignoreCase = true) && it.folderName.equals(docNote.folderName, ignoreCase = true) }
+                if (!existsInDb) {
+                    dbNotes.add(docNote)
+                    noteDao.insertNote(NoteEntity.fromNote(docNote))
+                    hasNewNotesFromDocs = true
+                }
+            }
+
+            dbNotes
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
     }
 
     fun saveDarkMode(enabled: Boolean) = prefs.edit().putBoolean("is_dark_mode", enabled).apply()
@@ -191,6 +235,35 @@ class StorageManager(context: Context) {
             e.printStackTrace()
         }
         return list
+    }
+
+    fun saveNoteFolders(folders: List<String>) {
+        val jsonArray = JSONArray()
+        folders.forEach { jsonArray.put(it) }
+        prefs.edit().putString("saved_note_folders", jsonArray.toString()).apply()
+        documentSync.syncNotesToDocuments(loadNotes(), folders)
+    }
+
+    fun loadNoteFolders(): List<String> {
+        val list = mutableListOf<String>()
+        val jsonStr = prefs.getString("saved_note_folders", null)
+        if (!jsonStr.isNullOrEmpty()) {
+            try {
+                val jsonArray = JSONArray(jsonStr)
+                for (i in 0 until jsonArray.length()) {
+                    list.add(jsonArray.getString(i))
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        val docFolders = documentSync.readFoldersFromDocuments()
+        docFolders.forEach { if (!list.contains(it)) list.add(it) }
+
+        val defaultFolders = listOf("Umum", "Pekerjaan", "Pribadi")
+        defaultFolders.forEach { if (!list.contains(it)) list.add(it) }
+
+        return list.distinct()
     }
 }
 

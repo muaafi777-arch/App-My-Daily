@@ -2,12 +2,12 @@ package com.zyudev.mydaily.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Warm Palette Colors
-val WarmCream = Color(0xFFFAF7F2)
-val DarkGray = Color(0xFF333333)
-val SoftBrown = Color(0xFF8C7B6D)
-val MutedLine = Color(0xFFE2DCD0)
-val FabColor = Color(0xFF8C7B6D)
+// Premium Light Warm Palette Colors
+val WarmCream = Color(0xFFFAF8F5)
+val DarkGray = Color(0xFF242220)
+val SoftBrown = Color(0xFF7C6A5B)
+val MutedLine = Color(0xFFE8E2D8)
+val FabColor = Color(0xFF7C6A5B)
 val DeleteRed = Color(0xFFD9534F)
 
 // Dark Aesthetic Palette Colors

@@ -3,19 +3,7 @@ package com.zyudev.mydaily.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,31 +11,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zyudev.mydaily.R
 import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.model.Task
 import com.zyudev.mydaily.ui.theme.SoftBrown
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
 
 @Composable
 fun HomeScreen(
@@ -60,144 +46,202 @@ fun HomeScreen(
     textSecondary: Color,
     line: Color,
     onToggleTask: (String) -> Unit,
-    onNavigateToSchedule: () -> Unit
+    onNavigateToSchedule: () -> Unit,
+    onOpenSidebar: () -> Unit
 ) {
-    val today = LocalDate.now()
+    val today = remember { LocalDate.now() }
     val todayTasks = remember(tasks, today) { tasks.filter { it.date == today } }
     val completedCount = todayTasks.count { it.isCompleted }
+    val activeCount = (todayTasks.size - completedCount).coerceAtLeast(0)
+
+    val displayName = if (userName.trim().isNotEmpty()) userName.trim() else "User"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 32.dp, bottom = 32.dp, start = 24.dp, end = 24.dp)
+        contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp, start = 24.dp, end = 24.dp)
     ) {
-        // --- HEADER SECTION ---
+        // --- TOP USER PROFILE HEADER WITH SIDEBAR ICON ON LEFT ---
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // TOP LEFT: SIDEBAR MENU BUTTON
+                IconButton(
+                    onClick = onOpenSidebar,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(line.copy(alpha = 0.25f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Sidebar Menu",
+                        tint = textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                // User Greeting & Date Subtitle
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${strings.welcomeBack}, $displayName",
+                        fontSize = 18.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", strings.locale)),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        color = textSecondary
+                    )
+                }
+            }
+        }
+
+        // --- CLEAN HERO OVERVIEW BANNER CARD WITH 3 METRIC BOXES ---
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(bannerBg)
-                    .padding(28.dp)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(bannerBg, SoftBrown)
+                        )
+                    )
+                    .padding(24.dp)
             ) {
-                // Decorative circles for an elegant look
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .align(Alignment.TopEnd)
-                        .offset(x = 40.dp, y = (-40).dp)
-                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
-                )
-                Box(
-                    modifier = Modifier
-                        .size(70.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 10.dp, y = 30.dp)
-                        .background(Color.White.copy(alpha = 0.12f), CircleShape)
-                )
-
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = if (userName.trim().isNotEmpty()) "${strings.welcomeBack}, ${userName.trim()}!" else strings.welcomeBack,
-                        fontSize = 16.sp,
-                        fontFamily = FontFamily.Serif,
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = today.format(DateTimeFormatter.ofPattern("EEEE,\nd MMMM", strings.locale)),
-                        fontSize = 28.sp,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        lineHeight = 36.sp
-                    )
+                    // Header inside Overview Card
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.todaysOverview,
+                            fontSize = 18.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+
+                        // Month Year Badge Pill
+                        Box(
+                            modifier = Modifier
+                                .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = today.format(DateTimeFormatter.ofPattern("MMM yyyy", strings.locale)),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // 3 Metric Blocks Row: Aktif, Selesai, Total
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Metric 1: Aktif (Active)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "$activeCount",
+                                    fontSize = 24.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Aktif",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+
+                        // Metric 2: Selesai (Completed)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "$completedCount",
+                                    fontSize = 24.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = strings.completed,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+
+                        // Metric 3: Total
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "${todayTasks.size}",
+                                    fontSize = 24.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Total",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
+
             Spacer(modifier = Modifier.height(28.dp))
         }
 
-        // --- SUMMARY CARDS SECTION ---
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Card 1: Total Tasks
-                ElevatedCard(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                                contentDescription = null,
-                                tint = SoftBrown,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "${todayTasks.size}", 
-                            fontSize = 32.sp, 
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold, 
-                            color = textPrimary
-                        )
-                        Text(strings.totalTasks, fontSize = 13.sp, color = textSecondary)
-                    }
-                }
-
-                // Card 2: Completed Tasks
-                ElevatedCard(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(line.copy(alpha = 0.3f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "$completedCount", 
-                            fontSize = 32.sp, 
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold, 
-                            color = textPrimary
-                        )
-                        Text(strings.completed, fontSize = 13.sp, color = textSecondary)
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(32.dp))
-        }
-
-        // --- OVERVIEW HEADER ---
+        // --- OVERVIEW RECENT SCHEDULE HEADER ---
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -205,8 +249,8 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = strings.todaysOverview,
-                    fontSize = 20.sp,
+                    text = strings.todaysSchedule,
+                    fontSize = 18.sp,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     color = textPrimary
@@ -215,10 +259,10 @@ fun HomeScreen(
                     onClick = onNavigateToSchedule,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text(strings.viewAll, color = SoftBrown, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.viewAll, color = SoftBrown, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
         // --- TASK LIST SECTION ---
@@ -235,13 +279,13 @@ fun HomeScreen(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
                             tint = line,
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(56.dp)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = strings.noTasksToday, 
+                            text = strings.noTasksToday,
                             color = textSecondary,
-                            fontSize = 15.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -251,31 +295,31 @@ fun HomeScreen(
                 ElevatedCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 12.dp)
                         .clickable { onToggleTask(task.id) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Time Column
                         Column(
-                            modifier = Modifier.width(60.dp),
+                            modifier = Modifier.width(56.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
                             Text(
-                                text = task.time, 
-                                fontSize = 14.sp, 
+                                text = task.time,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (task.isCompleted) textSecondary.copy(alpha = 0.5f) else textPrimary
                             )
                         }
-                        
+
                         // Vertical Divider Line
                         Box(
                             modifier = Modifier
@@ -284,9 +328,9 @@ fun HomeScreen(
                                 .clip(RoundedCornerShape(1.dp))
                                 .background(if (task.isCompleted) line else SoftBrown)
                         )
-                        
+
                         Spacer(modifier = Modifier.width(16.dp))
-                        
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = task.title,
@@ -296,7 +340,7 @@ fun HomeScreen(
                                 textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                             )
                             if (task.isFocusTask) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Box(
                                     modifier = Modifier
                                         .background(SoftBrown.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
@@ -304,7 +348,7 @@ fun HomeScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            painter = androidx.compose.ui.res.painterResource(id = com.zyudev.mydaily.R.drawable.ic_target_focus),
+                                            painter = painterResource(id = R.drawable.ic_target_focus),
                                             contentDescription = null,
                                             tint = SoftBrown,
                                             modifier = Modifier.size(12.dp)
@@ -320,16 +364,16 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        
+
                         // Checkbox Icon
                         IconButton(
-                            onClick = { onToggleTask(task.id) }, 
+                            onClick = { onToggleTask(task.id) },
                             modifier = Modifier.size(32.dp)
                         ) {
                             if (task.isCompleted) {
                                 Icon(
-                                    imageVector = Icons.Filled.CheckCircle, 
-                                    contentDescription = null, 
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
                                     tint = SoftBrown,
                                     modifier = Modifier.size(26.dp)
                                 )

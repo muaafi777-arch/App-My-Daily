@@ -1,5 +1,6 @@
 package com.zyudev.mydaily.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.zyudev.mydaily.model.Note
@@ -10,12 +11,14 @@ data class NoteEntity(
     @PrimaryKey val id: String,
     val title: String,
     val content: String,
+    @ColumnInfo(defaultValue = "Umum") val folderName: String = "Umum",
     val dateCreated: LocalDate
 ) {
     fun toNote(): Note = Note(
         id = id,
         title = title,
         content = content,
+        folderName = folderName,
         dateCreated = dateCreated
     )
 
@@ -24,6 +27,7 @@ data class NoteEntity(
             id = note.id,
             title = note.title,
             content = note.content,
+            folderName = note.folderName,
             dateCreated = note.dateCreated
         )
     }

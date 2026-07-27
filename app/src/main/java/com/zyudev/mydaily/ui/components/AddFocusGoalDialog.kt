@@ -323,8 +323,19 @@ fun AddFocusGoalDialog(
                 }
             },
             confirmButton = {
+                TextButton(onClick = {
+                    if (isHour) {
+                        activeWheelType = "MINUTE"
+                    } else {
+                        activeWheelType = null
+                    }
+                }) {
+                    Text(strings.save, color = SoftBrown)
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { activeWheelType = null }) {
-                    Text(strings.close, color = SoftBrown)
+                    Text(strings.cancel, color = textSecondary)
                 }
             }
         )

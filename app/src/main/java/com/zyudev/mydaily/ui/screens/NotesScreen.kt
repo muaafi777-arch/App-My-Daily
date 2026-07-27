@@ -1,164 +1,624 @@
 package com.zyudev.mydaily.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyudev.mydaily.data.AppStrings
 import com.zyudev.mydaily.model.Note
-import com.zyudev.mydaily.ui.theme.DeleteRed
 import com.zyudev.mydaily.ui.theme.SoftBrown
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun NotesScreen(
     notes: List<Note>,
+    folders: List<String>,
     strings: AppStrings,
-    bannerBg: Color,
+    bg: Color,
     surface: Color,
     textPrimary: Color,
     textSecondary: Color,
-    onEditNote: (Note) -> Unit,
-    onDeleteNote: (String) -> Unit
+    line: Color,
+    onOpenEditor: (Note?) -> Unit,
+    onAddFolder: (String) -> Unit,
+    onBack: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // Navbar / Banner Header with Shape and Motif
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                .background(bannerBg)
-        ) {
-            // Decorative Motifs (Abstract Circles)
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .align(Alignment.TopEnd)
-                    .offset(x = 50.dp, y = (-50).dp)
-                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
-            )
-            Box(
-                modifier = Modifier
-                    .size(90.dp)
-                    .align(Alignment.CenterStart)
-                    .offset(x = (-30).dp, y = 20.dp)
-                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
-            )
+    var selectedMainTab by remember { mutableStateOf("Semua") } // "Semua" or "Folder"
+    var activeFolder by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var showAddFolderDialog by remember { mutableStateOf(false) }
+    var newFolderNameInput by remember { mutableStateOf("") }
 
+    val filteredNotes = remember(notes, selectedMainTab, activeFolder, searchQuery) {
+        notes.filter { note ->
+            val matchesFolder = when {
+                selectedMainTab == "Semua" -> true
+                activeFolder != null -> note.folderName == activeFolder
+                else -> true
+            }
+            val matchesSearch = if (searchQuery.trim().isEmpty()) true else {
+                note.title.contains(searchQuery, ignoreCase = true) || note.content.contains(searchQuery, ignoreCase = true)
+            }
+            matchesFolder && matchesSearch
+        }
+    }
+
+    var showSelectFolderDialog by remember { mutableStateOf(false) }
+
+    val focusManager = LocalFocusManager.current
+
+    Scaffold(
+        containerColor = bg,
+        topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 32.dp)
+                    .background(surface)
+                    .statusBarsPadding()
+                    .padding(bottom = 14.dp)
             ) {
-                Text(
-                    text = strings.myNotesTitle,
-                    fontSize = 26.sp,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "${notes.size} ${strings.notesSavedCount}",
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.SansSerif,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-        }
+                // Header Bar with Back Button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = textPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.myNotesTitle,
+                            fontSize = 20.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary
+                        )
+                        Text(
+                            text = "${notes.size} ${strings.notesSavedCount}",
+                            fontSize = 11.sp,
+                            color = textSecondary
+                        )
+                    }
+                }
 
-        if (notes.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(strings.noNotesYet, color = textSecondary)
-            }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(notes, key = { it.id }) { note ->
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.elevatedCardColors(containerColor = surface),
-                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = note.title,
-                                    fontSize = 16.sp,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    modifier = Modifier.weight(1f)
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Search Bar with Auto-Clear Focus
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Cari catatan...", fontSize = 13.sp, color = textSecondary.copy(alpha = 0.5f)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = textSecondary, modifier = Modifier.size(20.dp)) },
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                focusManager.clearFocus()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear Search",
+                                    tint = textSecondary,
+                                    modifier = Modifier.size(18.dp)
                                 )
-
-                                Row {
-                                    IconButton(onClick = { onEditNote(note) }, modifier = Modifier.size(24.dp)) {
-                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = textSecondary, modifier = Modifier.size(16.dp))
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    IconButton(onClick = { onDeleteNote(note.id) }, modifier = Modifier.size(24.dp)) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = DeleteRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
-                                    }
-                                }
                             }
+                        }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = { focusManager.clearFocus() }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = textPrimary,
+                        unfocusedTextColor = textPrimary,
+                        focusedBorderColor = SoftBrown,
+                        unfocusedBorderColor = line.copy(alpha = 0.4f)
+                    )
+                )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
+                // 2-Segmented Tab Row ("Semua" & "Folder")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // "Semua" Tab
+                    Surface(
+                        onClick = {
+                            selectedMainTab = "Semua"
+                            activeFolder = null
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selectedMainTab == "Semua") SoftBrown else line.copy(alpha = 0.15f),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = note.content,
-                                fontSize = 14.sp,
-                                fontFamily = FontFamily.SansSerif,
-                                color = textSecondary,
-                                lineHeight = 20.sp
+                                text = "Semua Catatan",
+                                fontSize = 13.sp,
+                                fontWeight = if (selectedMainTab == "Semua") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedMainTab == "Semua") Color.White else textPrimary
                             )
+                        }
+                    }
 
-                            Spacer(modifier = Modifier.height(12.dp))
-
+                    // "Folder" Tab
+                    Surface(
+                        onClick = {
+                            selectedMainTab = "Folder"
+                            activeFolder = null
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selectedMainTab == "Folder") SoftBrown else line.copy(alpha = 0.15f),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = note.dateCreated.format(DateTimeFormatter.ofPattern("MMM d, yyyy")),
-                                fontSize = 11.sp,
-                                color = textSecondary.copy(alpha = 0.8f)
+                                text = "Folder (${folders.size})",
+                                fontSize = 13.sp,
+                                fontWeight = if (selectedMainTab == "Folder") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedMainTab == "Folder") Color.White else textPrimary
                             )
                         }
                     }
                 }
-                item { Spacer(modifier = Modifier.height(80.dp)) }
             }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showSelectFolderDialog = true },
+                containerColor = SoftBrown,
+                contentColor = Color.White,
+                shape = CircleShape
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = "Tambah Catatan")
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { focusManager.clearFocus() })
+                }
+        ) {
+            if (selectedMainTab == "Folder" && activeFolder == null) {
+                // --- TAMPILAN KATEGORI FOLDER ---
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(folders) { folderName ->
+                        val noteCountInFolder = notes.count { it.folderName == folderName }
+                        ElevatedCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeFolder = folderName },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.elevatedCardColors(containerColor = surface),
+                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = null,
+                                        tint = SoftBrown,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                Text(
+                                    text = folderName,
+                                    fontSize = 16.sp,
+                                    fontFamily = FontFamily.SansSerif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Text(
+                                    text = "$noteCountInFolder Catatan",
+                                    fontSize = 12.sp,
+                                    color = textSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    // Card "+ Buat Folder Baru"
+                    item {
+                        Surface(
+                            onClick = { showAddFolderDialog = true },
+                            shape = RoundedCornerShape(18.dp),
+                            color = SoftBrown.copy(alpha = 0.08f),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, SoftBrown.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = SoftBrown,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                Text(
+                                    text = "Buat Folder Baru",
+                                    fontSize = 14.sp,
+                                    fontFamily = FontFamily.SansSerif,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SoftBrown
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // --- TAMPILAN LIST CATATAN (SEMUA / DALAM FOLDER AKTIF) ---
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (activeFolder != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { activeFolder = null }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Kembali ke Folder",
+                                    tint = textPrimary
+                                )
+                            }
+                            Text(
+                                text = "Folder: $activeFolder",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary
+                            )
+                        }
+                    }
+
+                    if (filteredNotes.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Description,
+                                    contentDescription = null,
+                                    tint = line,
+                                    modifier = Modifier.size(64.dp)
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = if (activeFolder != null) "Belum ada catatan di folder ini" else strings.noNotesYet,
+                                    color = textSecondary,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(filteredNotes, key = { it.id }) { note ->
+                                ElevatedCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenEditor(note) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.elevatedCardColors(containerColor = surface),
+                                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp)
+                                    ) {
+                                        // Folder Badge Tag
+                                        Box(
+                                            modifier = Modifier
+                                                .background(SoftBrown.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Folder,
+                                                    contentDescription = null,
+                                                    tint = SoftBrown,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = note.folderName,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = SoftBrown
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        Text(
+                                            text = note.title,
+                                            fontSize = 16.sp,
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.Bold,
+                                            color = textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+
+                                        Text(
+                                            text = note.content,
+                                            fontSize = 13.sp,
+                                            fontFamily = FontFamily.SansSerif,
+                                            color = textSecondary,
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        Text(
+                                            text = note.dateCreated.format(DateTimeFormatter.ofPattern("d MMM yyyy", strings.locale)),
+                                            fontSize = 10.sp,
+                                            color = textSecondary.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- POP-UP DIALOG PILIH FOLDER CATATAN BARU ---
+        if (showSelectFolderDialog) {
+            AlertDialog(
+                onDismissRequest = { showSelectFolderDialog = false },
+                containerColor = surface,
+                title = {
+                    Text(
+                        text = "Pilih Folder Catatan",
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Simpan catatan baru ini di folder:",
+                            fontSize = 13.sp,
+                            color = textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        folders.forEach { folderName ->
+                            ElevatedCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showSelectFolderDialog = false
+                                        onOpenEditor(Note(title = "", content = "", folderName = folderName))
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.elevatedCardColors(containerColor = line.copy(alpha = 0.1f)),
+                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(SoftBrown.copy(alpha = 0.15f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Folder,
+                                            contentDescription = null,
+                                            tint = SoftBrown,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = folderName,
+                                        fontSize = 15.sp,
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        // Button "+ Buat Folder Baru" inside Pop-up
+                        OutlinedButton(
+                            onClick = {
+                                showSelectFolderDialog = false
+                                showAddFolderDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, SoftBrown)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = SoftBrown, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Buat Folder Baru", color = SoftBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showSelectFolderDialog = false }) {
+                        Text(strings.cancel, color = textSecondary)
+                    }
+                }
+            )
+        }
+
+        // Add Folder Dialog
+        if (showAddFolderDialog) {
+            AlertDialog(
+                onDismissRequest = { showAddFolderDialog = false },
+                containerColor = surface,
+                title = {
+                    Text(
+                        text = "Buat Folder Baru",
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary
+                    )
+                },
+                text = {
+                    OutlinedTextField(
+                        value = newFolderNameInput,
+                        onValueChange = { newFolderNameInput = it },
+                        label = { Text("Nama Folder", fontSize = 12.sp, color = textSecondary) },
+                        placeholder = { Text("misal: Pekerjaan", color = textSecondary.copy(alpha = 0.5f)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = textPrimary,
+                            unfocusedTextColor = textPrimary,
+                            focusedBorderColor = SoftBrown,
+                            unfocusedBorderColor = textSecondary.copy(alpha = 0.3f)
+                        )
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            if (newFolderNameInput.trim().isNotEmpty()) {
+                                val createdFolder = newFolderNameInput.trim()
+                                onAddFolder(createdFolder)
+                                selectedMainTab = "Folder"
+                                activeFolder = createdFolder
+                                newFolderNameInput = ""
+                                showAddFolderDialog = false
+                                onOpenEditor(Note(title = "", content = "", folderName = createdFolder))
+                            }
+                        },
+                        enabled = newFolderNameInput.trim().isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = SoftBrown)
+                    ) {
+                        Text(strings.save, color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        newFolderNameInput = ""
+                        showAddFolderDialog = false
+                    }) {
+                        Text(strings.cancel, color = textSecondary)
+                    }
+                }
+            )
         }
     }
 }

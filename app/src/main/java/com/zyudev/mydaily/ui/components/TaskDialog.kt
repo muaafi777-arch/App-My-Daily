@@ -349,7 +349,12 @@ private fun ScrollablePickerModalDialog(
             TextButton(onClick = {
                 onConfirm(tempVal)
             }) {
-                Text(strings.close, color = SoftBrown)
+                Text(strings.save, color = SoftBrown)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.cancel, color = textSecondary)
             }
         }
     )
