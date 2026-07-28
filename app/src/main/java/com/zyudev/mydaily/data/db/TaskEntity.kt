@@ -11,14 +11,18 @@ data class TaskEntity(
     val date: LocalDate,
     val time: String,
     val title: String,
-    val isCompleted: Boolean
+    val isCompleted: Boolean,
+    val isFocusTask: Boolean = false,
+    val focusGoalId: String? = null
 ) {
     fun toTask(): Task = Task(
         id = id,
         date = date,
         time = time,
         title = title,
-        isCompleted = isCompleted
+        isCompleted = isCompleted,
+        isFocusTask = isFocusTask,
+        focusGoalId = focusGoalId
     )
 
     companion object {
@@ -27,7 +31,9 @@ data class TaskEntity(
             date = task.date,
             time = task.time,
             title = task.title,
-            isCompleted = task.isCompleted
+            isCompleted = task.isCompleted,
+            isFocusTask = task.isFocusTask,
+            focusGoalId = task.focusGoalId
         )
     }
 }

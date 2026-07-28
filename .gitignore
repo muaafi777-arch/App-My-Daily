@@ -29,9 +29,13 @@ local.properties
 *.iml
 *.iws
 *.ipr
+captures/
+.artifacts/
 
 # Log Files
 *.log
+build_info.txt
+build_output.txt
 
 # Naming / Signing keys
 *.jks

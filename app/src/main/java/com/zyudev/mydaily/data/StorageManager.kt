@@ -5,12 +5,15 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.zyudev.mydaily.data.db.AppDatabase
+import com.zyudev.mydaily.data.db.FocusGoalEntity
 import com.zyudev.mydaily.data.db.NoteEntity
 import com.zyudev.mydaily.data.db.TaskEntity
 import com.zyudev.mydaily.model.AppSound
 import com.zyudev.mydaily.model.FocusGoal
 import com.zyudev.mydaily.model.Note
 import com.zyudev.mydaily.model.Task
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,6 +26,7 @@ class StorageManager(context: Context) {
     private val database = AppDatabase.getDatabase(appContext)
     private val taskDao = database.taskDao()
     private val noteDao = database.noteDao()
+    private val focusGoalDao = database.focusGoalDao()
     private val prefs: SharedPreferences = appContext.getSharedPreferences("daily_schedule_prefs_standard", Context.MODE_PRIVATE)
 
     private fun migrateFromEncryptedPrefsIfNecessary() {
@@ -65,11 +69,29 @@ class StorageManager(context: Context) {
         }
     }
 
+    private suspend fun migrateFocusGoalsToRoomIfNecessary() {
+        if (!prefs.getBoolean("focus_goals_migrated_to_room", false)) {
+            val legacyGoals = loadFocusGoalsLegacy()
+            if (legacyGoals.isNotEmpty()) {
+                legacyGoals.forEach { goal ->
+                    focusGoalDao.upsertFocusGoal(FocusGoalEntity.fromFocusGoal(goal))
+                }
+            }
+            prefs.edit().putBoolean("focus_goals_migrated_to_room", true).apply()
+        }
+    }
+
     suspend fun initialize() {
         withContext(Dispatchers.IO) {
             migrateFromEncryptedPrefsIfNecessary()
+            migrateFocusGoalsToRoomIfNecessary()
         }
     }
+
+    // Flows for real-time updates
+    fun getTasksFlow(): Flow<List<Task>> = taskDao.getAllTasksFlow().map { list -> list.map { it.toTask() } }
+    fun getNotesFlow(): Flow<List<Note>> = noteDao.getAllNotesFlow().map { list -> list.map { it.toNote() } }
+    fun getFocusGoalsFlow(): Flow<List<FocusGoal>> = focusGoalDao.getAllFocusGoalsFlow().map { list -> list.map { it.toFocusGoal() } }
 
     suspend fun saveTasks(tasks: List<Task>) {
         withContext(Dispatchers.IO) {
@@ -77,6 +99,24 @@ class StorageManager(context: Context) {
             if (tasks.isNotEmpty()) {
                 taskDao.insertTasks(tasks.map { TaskEntity.fromTask(it) })
             }
+        }
+    }
+
+    suspend fun upsertTask(task: Task) {
+        withContext(Dispatchers.IO) {
+            taskDao.insertTask(TaskEntity.fromTask(task))
+        }
+    }
+
+    suspend fun deleteTask(task: Task) {
+        withContext(Dispatchers.IO) {
+            taskDao.deleteTask(TaskEntity.fromTask(task))
+        }
+    }
+
+    suspend fun deleteTaskById(id: String) {
+        withContext(Dispatchers.IO) {
+            taskDao.deleteTaskById(id)
         }
     }
 
@@ -101,6 +141,24 @@ class StorageManager(context: Context) {
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+    }
+
+    suspend fun upsertNote(note: Note) {
+        withContext(Dispatchers.IO) {
+            noteDao.insertNote(NoteEntity.fromNote(note))
+        }
+    }
+
+    suspend fun deleteNote(note: Note) {
+        withContext(Dispatchers.IO) {
+            noteDao.deleteNote(NoteEntity.fromNote(note))
+        }
+    }
+
+    suspend fun deleteNoteById(id: String) {
+        withContext(Dispatchers.IO) {
+            noteDao.deleteNoteById(id)
         }
     }
 
@@ -130,33 +188,34 @@ class StorageManager(context: Context) {
     fun saveUserName(name: String) = prefs.edit().putString("user_name", name).apply()
     fun loadUserName(): String = prefs.getString("user_name", "User") ?: "User"
 
+    suspend fun upsertFocusGoal(goal: FocusGoal) {
+        withContext(Dispatchers.IO) {
+            focusGoalDao.upsertFocusGoal(FocusGoalEntity.fromFocusGoal(goal))
+        }
+    }
+
+    suspend fun deleteFocusGoal(goalId: String) {
+        withContext(Dispatchers.IO) {
+            focusGoalDao.deleteFocusGoalById(goalId)
+        }
+    }
+
     suspend fun saveFocusGoals(goals: List<FocusGoal>) {
         withContext(Dispatchers.IO) {
-            try {
-                val jsonArray = JSONArray()
-                goals.forEach { goal ->
-                    val obj = JSONObject().apply {
-                        put("id", goal.id)
-                        put("title", goal.title)
-                        put("time", goal.time)
-                        put("targetDays", goal.targetDays)
-                        put("completedDays", goal.completedDays)
-                        put("startDate", goal.startDate.toString())
-                        put("lastCompletedDate", goal.lastCompletedDate?.toString() ?: "")
-                        val completedDatesArr = JSONArray()
-                        goal.completedDates.forEach { completedDatesArr.put(it.toString()) }
-                        put("completedDates", completedDatesArr)
-                    }
-                    jsonArray.put(obj)
-                }
-                prefs.edit().putString("saved_focus_goals", jsonArray.toString()).apply()
-            } catch (e: Exception) {
-                e.printStackTrace()
+            focusGoalDao.deleteAllFocusGoals()
+            goals.forEach { goal ->
+                focusGoalDao.upsertFocusGoal(FocusGoalEntity.fromFocusGoal(goal))
             }
         }
     }
 
     suspend fun loadFocusGoals(): List<FocusGoal> {
+        return withContext(Dispatchers.IO) {
+            focusGoalDao.getAllFocusGoals().map { it.toFocusGoal() }
+        }
+    }
+
+    private suspend fun loadFocusGoalsLegacy(): List<FocusGoal> {
         return withContext(Dispatchers.IO) {
             val jsonStr = prefs.getString("saved_focus_goals", null) ?: return@withContext emptyList()
             val list = mutableListOf<FocusGoal>()
@@ -211,16 +270,15 @@ class StorageManager(context: Context) {
                 try {
                     val jsonArray = JSONArray(jsonStr)
                     for (i in 0 until jsonArray.length()) {
-                    list.add(jsonArray.getString(i))
+                        list.add(jsonArray.getString(i))
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
-        }
-        val defaultFolders = listOf("Umum", "Pekerjaan", "Pribadi")
-        defaultFolders.forEach { if (!list.contains(it)) list.add(it) }
-        list.distinct()
+            val defaultFolders = listOf("Umum", "Pekerjaan", "Pribadi")
+            defaultFolders.forEach { if (!list.contains(it)) list.add(it) }
+            list.distinct()
         }
     }
 }
-

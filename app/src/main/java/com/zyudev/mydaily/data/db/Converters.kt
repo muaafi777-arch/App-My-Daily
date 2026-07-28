@@ -19,4 +19,21 @@ class Converters {
             }
         }
     }
+
+    @TypeConverter
+    fun fromLocalDateList(value: List<LocalDate>?): String? {
+        return value?.joinToString(",") { it.toString() }
+    }
+
+    @TypeConverter
+    fun toLocalDateList(value: String?): List<LocalDate>? {
+        if (value.isNullOrEmpty()) return emptyList()
+        return value.split(",").mapNotNull {
+            try {
+                LocalDate.parse(it)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
 }
